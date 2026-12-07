@@ -35,7 +35,7 @@ function renderState(data){
   }
   if(algorithm==='BFS'){
     const rows=data.labels.map((label,id)=>[`${id} · ${label}`,distance(s.distances?.[id]),s.parents?.[id]>=0?nameOf(data,s.parents[id]):'—']);
-    return valueCard('FIFO queue',s.queue,data,'queue','front → back')+valueCard('Visited order',s.visited,data,'order','dequeued vertices')+card('Distance and parent',table(['Vertex','Distance','Parent'],rows),'null = undiscovered (∞)',true);
+    return valueCard('FIFO queue',s.queue,data,'queue','front → back')+valueCard('Visited order',s.visited,data,'order','dequeued vertices')+card('Distance and parent',table(['Vertex','Distance','Parent'],rows),'∞ = undiscovered',true);
   }
   if(algorithm==='DFS'||algorithm==='SCC'&&s.phase==='finish-order'){
     if(!Array.isArray(s.colors))return card('SCC first pass','<p class="state-empty">Await the first DFS snapshot. This pass marker does not record colors, timestamps or a stack.</p>','state not recorded',true);
@@ -55,35 +55,43 @@ function renderState(data){
   return '';
 }
 
-function bstLayout(data){
+function bstLayout(data,compact){
   const nodes=list(data.snapshot.nodes),placed=[];let rank=0,maxDepth=0;
+  const width=compact?360:700,inset=compact?54:90;
   const find=id=>nodes.find(node=>node.id===id);
   function visit(id,depth){
     if(id<0||depth>nodes.length)return;
     const node=find(id);if(!node)return;
     visit(node.left,depth+1);
-    placed.push({id:node.id,label:node.key,kind:'tool',x:nodes.length===1?350:90+rank*520/Math.max(1,nodes.length-1),y:45+depth*87,w:132,h:48,node});
+    const x=nodes.length===1?width/2:inset+rank*(width-inset*2)/(nodes.length-1);
+    placed.push({id:node.id,label:node.key,kind:'tool',x,y:45+depth*87,w:compact?94:132,h:48,node});
     rank++;maxDepth=Math.max(maxDepth,depth);visit(node.right,depth+1);
   }
   visit(data.snapshot.root,0);
   const edges=[];for(const node of nodes)for(const child of [node.left,node.right])if(child>=0)edges.push([node.id,child]);
-  return {nodes:placed,edges,edgeKinds:[],height:Math.max(280,90+maxDepth*87)};
+  return {nodes:placed,edges,edgeKinds:[],width,height:Math.max(280,90+maxDepth*87)};
 }
-function graphLayout(data){
+function graphLayout(data,compact){
   const labels=list(data.labels),kinds=list(data.nodeKinds),nodes=[];
+  const width=compact?360:700;
   if(kinds[0]==='workspace'){
     const fileIds=[],missingIds=[];
     for(let id=0;id<labels.length;id++)if(kinds[id]==='file')fileIds.push(id);else if(kinds[id]==='missing')missingIds.push(id);
-    const height=Math.max(280,Math.max(fileIds.length,missingIds.length)*69+45);
-    nodes.push({id:0,label:labels[0],kind:'workspace',x:105,y:height/2,w:174,h:58});
-    for(const [ids,x] of [[fileIds,350],[missingIds,595]])for(let i=0;i<ids.length;i++){
-      const id=ids[i];nodes.push({id,label:labels[id],kind:kinds[id],x,y:38+(height-76)*(i+1)/(ids.length+1),w:176,h:52});
+    const rows=Math.max(fileIds.length,missingIds.length);
+    const height=compact?Math.max(238,rows*68+105):Math.max(280,rows*69+45);
+    nodes.push({id:0,label:labels[0],kind:'workspace',x:compact?180:105,y:compact?43:height/2,w:174,h:58});
+    const columns=compact?[[fileIds,92],[missingIds,272]]:[[fileIds,350],[missingIds,595]];
+    for(const [ids,x] of columns)for(let i=0;i<ids.length;i++){
+      const id=ids[i];
+      const y=compact?121+i*68:38+(height-76)*(i+1)/(ids.length+1);
+      nodes.push({id,label:labels[id],kind:kinds[id],x,y,w:compact?148:176,h:52});
     }
-    return {nodes,edges:list(data.edges),edgeKinds:list(data.edgeKinds),height};
+    return {nodes,edges:list(data.edges),edgeKinds:list(data.edgeKinds),width,height};
   }
-  const positions=labels.length===3?[[150,76],[550,76],[350,205]]:labels.map((_,i)=>[95+i*510/Math.max(1,labels.length-1),135]);
-  for(let id=0;id<labels.length;id++)nodes.push({id,label:labels[id],kind:'task',x:positions[id][0],y:positions[id][1],w:184,h:54});
-  return {nodes,edges:list(data.edges),edgeKinds:list(data.edgeKinds),height:280};
+  const triangle=compact?[[88,72],[272,72],[180,198]]:[[150,76],[550,76],[350,205]];
+  const positions=labels.length===3?triangle:labels.map((_,i)=>[95+i*(width-190)/Math.max(1,labels.length-1),135]);
+  for(let id=0;id<labels.length;id++)nodes.push({id,label:labels[id],kind:'task',x:positions[id][0],y:positions[id][1],w:compact?150:184,h:54});
+  return {nodes,edges:list(data.edges),edgeKinds:list(data.edgeKinds),width,height:compact?253:280};
 }
 function componentFor(s,id){return Number.isInteger(s.componentOf?.[id])?s.componentOf[id]:-1;}
 function cyclicComponent(data,id){
@@ -104,40 +112,60 @@ function nodeClass(data,node){
   if(node.id===s.node)classes.push('current');
   return classes.join(' ');
 }
-function nodeMeta(data,node){
+function nodeMeta(data,node,compact){
   const s=data.snapshot;
-  if(data.algorithm==='BST')return `${node.id===s.root?'root · ':''}handler ${node.node.value}`;
-  if(data.algorithm==='BFS')return `${node.kind==='workspace'?'virtual root':node.kind==='missing'?'missing target':'uploaded file'} · d ${distance(s.distances?.[node.id])}`;
-  if(data.algorithm==='TOPO')return `in-degree ${s.indegree?.[node.id]??'—'}${has(s.order,node.id)?' · scheduled':''}`;
+  if(data.algorithm==='BST'){
+    const handler=compact&&node.id===s.root?'#':'handler ';
+    return `${node.id===s.root?'root · ':''}${handler}${node.node.value}`;
+  }
+  if(data.algorithm==='BFS'){
+    const kind=node.kind==='workspace'?'virtual root':node.kind==='missing'?(compact?'missing':'missing target'):(compact?'file':'uploaded file');
+    return `${kind} · d ${distance(s.distances?.[node.id])}`;
+  }
+  if(data.algorithm==='TOPO')return `in-degree ${s.indegree?.[node.id]??'—'}${!compact&&has(s.order,node.id)?' · scheduled':''}`;
   if(data.algorithm==='SCC'&&s.phase==='transpose')return componentFor(s,node.id)<0?'unassigned':`component ${componentFor(s,node.id)+1}`;
   if(!Array.isArray(s.colors))return 'state not recorded';
   return `${['white','gray','black'][s.colors[node.id]]??'—'} · d${s.discovery?.[node.id]||'—'} / f${s.finish?.[node.id]||'—'}`;
 }
-function edgePath(from,to,reciprocal){
-  if(from.id===to.id){const x=from.x+from.w/2-12,y=from.y-from.h/2;return `M ${x} ${y+9} C ${x+62} ${y-60}, ${x-45} ${y-60}, ${x-34} ${y}`;}
+function edgePath(from,to,reciprocal,compact){
+  if(from.id===to.id){
+    const x=from.x+from.w/2-12,y=from.y-from.h/2;
+    const height=compact?42:60,reach=compact?31:62;
+    return `M ${x} ${y+9} C ${x+reach} ${y-height}, ${x-45} ${y-height}, ${x-34} ${y}`;
+  }
+  if(compact&&from.kind==='workspace'){
+    return `M ${from.x} ${from.y+from.h/2+4} H 7 V ${to.y} H ${to.x-to.w/2-6}`;
+  }
   const dx=to.x-from.x,dy=to.y-from.y,length=Math.hypot(dx,dy)||1;
   const startScale=Math.min(dx?(from.w/2+4)/Math.abs(dx):Infinity,dy?(from.h/2+4)/Math.abs(dy):Infinity);
   const endScale=Math.min(dx?(to.w/2+8)/Math.abs(dx):Infinity,dy?(to.h/2+8)/Math.abs(dy):Infinity);
   const x1=from.x+dx*startScale,y1=from.y+dy*startScale,x2=to.x-dx*endScale,y2=to.y-dy*endScale;
   if(reciprocal)return `M ${x1} ${y1} Q ${(x1+x2)/2-dy/length*25} ${(y1+y2)/2+dx/length*25} ${x2} ${y2}`;
-  if(Math.abs(dx)<5)return `M ${from.x+from.w/2} ${from.y} C ${from.x+from.w/2+58} ${from.y}, ${to.x+to.w/2+58} ${to.y}, ${to.x+to.w/2+5} ${to.y}`;
+  if(Math.abs(dx)<5){
+    const curve=compact?22:58;
+    return `M ${from.x+from.w/2} ${from.y} C ${from.x+from.w/2+curve} ${from.y}, ${to.x+to.w/2+curve} ${to.y}, ${to.x+to.w/2+5} ${to.y}`;
+  }
   return `M ${x1} ${y1} L ${x2} ${y2}`;
 }
-function renderGraph(data){
-  const layout=data.algorithm==='BST'?bstLayout(data):graphLayout(data),s=data.snapshot;
+function renderGraph(data,compact){
+  const layout=data.algorithm==='BST'?bstLayout(data,compact):graphLayout(data,compact),s=data.snapshot;
   const marker=`trace-arrow-${++renderId}`;
-  const definitions=[['normal','#6c8da4'],['active','#f4c17d'],['back','#ffa59c']].map(([type,color])=>`<marker id="${marker}-${type}" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L8,4 L0,8 Z" fill="${color}"/></marker>`).join('');
+  const definitions=['normal','active','back'].map(type=>`<marker id="${marker}-${type}" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path class="graph-marker ${type}" d="M0,0 L8,4 L0,8 Z"/></marker>`).join('');
   const edges=layout.edges.map(([u,v],index)=>{
     const from=layout.nodes.find(node=>node.id===u),to=layout.nodes.find(node=>node.id===v);if(!from||!to)return '';
     const current=s.edge?.[0]===u&&s.edge?.[1]===v;
     const path=data.algorithm==='BST'&&list(s.path).some((id,i)=>i>0&&id===v&&s.path[i-1]===u);
     const back=current&&s.type==='back-edge',active=current||path,kind=layout.edgeKinds[index];
     const reciprocal=layout.edges.some(([a,b])=>a===v&&b===u);
-    return `<path class="graph-edge${kind==='contains'?' contains':''}${active?' active':''}${back?' back':''}" d="${edgePath(from,to,reciprocal)}" marker-end="url(#${marker}-${back?'back':active?'active':'normal'})"><title>${esc(from.label)} → ${esc(to.label)}${kind?' · '+esc(kind):''}</title></path>`;
+    return `<path class="graph-edge${kind==='contains'?' contains':''}${active?' active':''}${back?' back':''}" d="${edgePath(from,to,reciprocal,compact)}" marker-end="url(#${marker}-${back?'back':active?'active':'normal'})"><title>${esc(from.label)} → ${esc(to.label)}${kind?' · '+esc(kind):''}</title></path>`;
   }).join('');
-  const nodes=layout.nodes.map(node=>`<g class="${nodeClass(data,node)}" transform="translate(${node.x},${node.y})"><title>${esc(node.label)} · ${esc(nodeMeta(data,node))}</title><rect x="${-node.w/2}" y="${-node.h/2}" width="${node.w}" height="${node.h}" rx="${node.kind==='workspace'?19:8}"${node.kind==='workspace'?' stroke-dasharray="2 3"':''}${node.id===s.node?' style="stroke:#f4c17d;stroke-width:2.4"':''}/><text class="node-name" style="font-size:16px" text-anchor="middle" y="-3">${esc(shorten(node.label,node.kind==='tool'?13:17))}</text><text class="node-meta" style="font-size:12px" text-anchor="middle" y="15">${esc(nodeMeta(data,node))}</text></g>`).join('');
-  const caption=`${layout.nodes.length} vertices · ${layout.edges.length} directed edges${data.algorithm==='SCC'&&s.phase==='transpose'?' · reversed graph':''}`;
-  return `<svg viewBox="0 0 700 ${layout.height}" role="img" aria-label="${esc(data.algorithm+' graph snapshot: '+caption)}"><defs>${definitions}</defs>${edges}${nodes}<text class="graph-caption" x="18" y="${layout.height-12}">${esc(caption)}</text></svg>`;
+  const nodes=layout.nodes.map(node=>{
+    const label=shorten(node.label,node.kind==='tool'?13:compact&&node.kind!=='workspace'?15:17);
+    const meta=esc(nodeMeta(data,node,compact));
+    return `<g class="${nodeClass(data,node)}" transform="translate(${node.x},${node.y})"><title>${esc(node.label)} · ${meta}</title><rect x="${-node.w/2}" y="${-node.h/2}" width="${node.w}" height="${node.h}" rx="${node.kind==='workspace'?19:8}"${node.kind==='workspace'?' stroke-dasharray="2 3"':''}/><text class="node-name" text-anchor="middle" y="-3">${esc(label)}</text><text class="node-meta" text-anchor="middle" y="15">${meta}</text></g>`;
+  }).join('');
+  const caption=`${layout.nodes.length} vertices · ${layout.edges.length} ${compact?'edges':'directed edges'}${data.algorithm==='SCC'&&s.phase==='transpose'?' · reversed graph':''}`;
+  return `<svg viewBox="0 0 ${layout.width} ${layout.height}"${compact?' data-compact':''} role="img" aria-label="${esc(data.algorithm+' graph snapshot: '+caption)}"><defs>${definitions}</defs>${edges}${nodes}<text class="graph-caption" x="18" y="${layout.height-12}">${esc(caption)}</text></svg>`;
 }
 
 function operation(data){
@@ -210,19 +238,29 @@ function legend(data){
   return html;
 }
 
-export function renderAlgorithm(frame,currentEvent){
-  if(!frame||frame.kind!=='algorithm'||!frame.data?.snapshot){
-    $('algorithmTitle').textContent='Ready to open the hood';$('algorithmBadge').textContent='WAITING';
-    $('graph').innerHTML='<div class="graph-empty"><span class="empty-mark" aria-hidden="true">◈</span><strong>The next tool begins with a BST lookup.</strong><p>Run or Step to inspect an actual execution snapshot.</p></div>';
-    $('graphLegend').replaceChildren();$('state').replaceChildren();$('snapshotPosition').textContent='';
-    $('operationExplanation').textContent='Choose an event to see the operation and its real data structure state.';
-    $('pseudocode').replaceChildren();$('purpose').textContent='The visualizer reads recorded events; it does not invent intermediate states.';$('frameNote').textContent='';return;
+export function renderAlgorithm(frame,currentEvent,compact){
+  const data=frame?.data;
+  const showingSnapshot=currentEvent?.kind==='algorithm'&&Boolean(data?.snapshot);
+  const operationName=showingSnapshot?data.snapshot.type.replaceAll('-',' '):'';
+
+  $('algorithmTitle').textContent=frame?.title||'Trace';
+  $('currentEvent').hidden=!currentEvent;
+  $('currentEvent').toggleAttribute('data-error',['error','rejected','blocked'].includes(currentEvent?.kind));
+  $('action').textContent=operationName
+    ?operationName[0].toUpperCase()+operationName.slice(1)
+    :currentEvent?.title||'';
+  $('detail').textContent=showingSnapshot?operation(data):currentEvent?.detail||'';
+  $('traceEmpty').hidden=Boolean(currentEvent);
+  $('algorithmDetail').hidden=!data?.snapshot;
+  $('snapshotPosition').textContent=data?.snapshot
+    ?`${showingSnapshot?'Snapshot':'Last snapshot'} ${data.step} / ${data.total}`
+    :'';
+
+  if(data?.snapshot){
+    $('graph').innerHTML=renderGraph(data,compact);
+    $('graphLegend').innerHTML=legend(data);
+    $('state').innerHTML=renderState(data);
+    $('pseudocode').innerHTML=pseudocode(data);
+    $('purpose').textContent=data.complexity;
   }
-  const data=frame.data;
-  $('algorithmTitle').textContent=frame.title||data.algorithm;$('algorithmBadge').textContent=data.algorithm==='TOPO'?'TOPOLOGICAL':data.algorithm;
-  $('graph').innerHTML=renderGraph(data);$('graphLegend').innerHTML=legend(data);$('state').innerHTML=renderState(data);
-  $('snapshotPosition').textContent=`${data.step} / ${data.total}`;
-  $('operationExplanation').textContent=operation(data);$('pseudocode').innerHTML=pseudocode(data);
-  $('purpose').textContent=`${data.purpose} ${data.complexity}`;
-  $('frameNote').textContent=currentEvent?.kind==='algorithm'?'Snapshot captured by the executing algorithm.':`Holding the last recorded ${data.algorithm} snapshot while the selected ${currentEvent?.kind||'event'} is shown above. No algorithm step is added.`;
 }

@@ -8,10 +8,10 @@ This is a demonstration of **our agent harness**. The local provider uses a narr
 
 ## Prepare once
 
-- Use the project workbench at `/`. Select **Local rules · no API** and the **Repair stylesheet** preset for a reproducible first run.
+- Use the project workbench at `/`. The **Repair stylesheet** scenario opens in **Local rules** mode with the Campus Coffee sample.
 - Keep the included `tests/fixtures/portfolio.html` and `tests/fixtures/palette.css` ready for the second upload. The limit is one to six flat files, including an HTML file, totaling at most 10,000 UTF-8 bytes.
-- Rehearse **Circular plan (edge case)** and **Missing CSS file**. These are deliberate controlled cases; they do not rely on a model making a particular mistake.
-- Run `npm test` and keep its actual result available. Run the tiny BFS timing check or use the measured results in Classroom lab. Do not invent performance numbers.
+- Rehearse **Circular plan** and **Missing CSS** using **Local rules**.
+- Run `npm test` and keep its result available. Open **Complexity and benchmark** to measure BFS in the browser.
 - For an optional live run, configure the server key and a separate presenter passphrase beforehand. Enter only the passphrase in the app. Rehearse a real request on the deployed revision before describing it as verified.
 - Keep `dist/AgentScope_Project.html` available for an offline presentation after regenerating it from the current source. Live mode requires the full server-backed project.
 
@@ -19,12 +19,13 @@ This is a demonstration of **our agent harness**. The local provider uses a narr
 
 | Control | What it does |
 | --- | --- |
-| ▶ Run agent / ▶ Run again | Start a fresh selected run with automatic playback |
+| Run agent / Run again | Start a fresh run with automatic playback |
 | Step | Start paused if ready, or advance one recorded event |
 | Back | Display an earlier event without undoing or reexecuting a tool |
 | Play / Pause and speed | Control display playback |
-| BST / BFS / DFS / Topological / SCC / Code change | Jump to a recorded algorithm stage or edit |
-| Timeline | Inspect an event in the recorded history |
+| Timeline | Jump to a recorded algorithm stage, edit, or check |
+| Slider below the timeline | Select any recorded event |
+| Preview / Source / Patch | Inspect the page, opened files, or downloadable changes at the selected event |
 | Replay | Revisit the same recorded trace |
 | Stop run | Stop a local run or abort the live network request |
 
@@ -59,15 +60,15 @@ Replace every placeholder with an actual team member and work they completed. Su
 
 ### 0:00–1:00 — Show the problem and identify the provider
 
-Show the plain Campus Coffee page, the two filenames, and the task. Briefly show slides 1 and 2.
+Open **Preview** and show the plain Campus Coffee page and the two filenames. Briefly show slides 1 and 2.
 
 > “The HTML asks for `styles.css`, but the uploaded stylesheet is `theme.css`. Our local provider will propose a repair. The tools will use our algorithms, change the working copy, and check its local stylesheet references.”
 
-Say **Local rules · no API** explicitly. Do not present a deterministic rule as an LLM. If using Live OpenAI, say that the model is choosing the calls and replacement content.
+Explain that **Local rules** uses a deterministic rule. In **Live OpenAI**, the model chooses tool calls and proposes replacement content.
 
 ### 1:00–2:15 — Step through BST and BFS
 
-Use **Step**, then the recorded stage shortcuts as needed. Show one comparison in the BST and one enqueue/dequeue in BFS.
+Use **Step** and the timeline to show one BST comparison and one BFS enqueue or dequeue. On narrow screens, select **Trace** to see the diagram.
 
 > “A request names a tool. Our custom BST resolves the registered handler. The path is computed by comparing names and following left or right children.”
 
@@ -85,7 +86,7 @@ Show the resulting order. The harness stores it and gates later actions on compl
 
 ### 3:15–4:00 — Connect the trace to the real change
 
-Advance to the edit event. Show the changed After preview and the always-visible **The patch** panel. Point to the exact `href` change, then to the current-revision check and download button.
+Advance to the edit event. Switch between **Before** and **After** in **Preview**, then open **Patch** to show the exact `href` change and download button. Advance to the check and point to the result above the workspace.
 
 > “The local rule selected `theme.css` because there was one missing reference and one available CSS file. The graph algorithms handled discovery and prerequisites. This edit changed the actual in-memory HTML, and the check now resolves its stylesheet references.”
 
@@ -95,7 +96,7 @@ A passing check is evidence about links in this revision. It is not proof of arb
 
 Upload the included `tests/fixtures/portfolio.html` and `tests/fixtures/palette.css` together. The page says **Our Algorithm Team** and refers to the absent `missing.css`; `palette.css` supplies its blue design. These filenames and contents differ from Campus Coffee.
 
-Run local repair and use playback shortcuts to reach inspection, the edit, and the check. Point to the uploaded filenames in the graph and the team's heading in the preview.
+Run local repair and use the timeline to reach inspection, the edit, and the check. Point to the uploaded filenames in the graph and the team's heading in the preview.
 
 > “These filenames and contents came from our upload. The same tools read them and repair this reference; the demonstration is not replaying the sample page.”
 
@@ -103,7 +104,7 @@ The eligible local example has exactly one missing stylesheet reference in its e
 
 ### 4:50–6:05 — Reject a circular plan before editing
 
-Select **Circular plan (edge case)**. Show Read → Edit → Check → Read. Step to the DFS back edge, then the SCC diagnosis.
+Select **Circular plan**. Show Read → Edit → Check → Read. Step to the DFS back edge, then the SCC diagnosis.
 
 > “This plan requires each task to wait for another task in the same loop. DFS detects the cycle. SCC groups the mutually reachable tasks so we can name the blocked group. The harness rejects the plan, so the edit is not authorized.”
 
@@ -113,7 +114,7 @@ If asked why an agent itself repeats actions: its observe–act–check control 
 
 ### 6:05–6:40 — Missing CSS without a possible local repair
 
-Select **Missing CSS file**. Show the HTML's missing target and the absence of any available CSS replacement.
+Select **Missing CSS**. Show the HTML's missing target and the result asking for a replacement stylesheet.
 
 > “There is no CSS file for the local rule to choose. The trace explains the missing input; the run ends without an edit or a passing result.”
 
@@ -121,7 +122,7 @@ This is a correct handling of an unsupported local repair, not evidence that a m
 
 ### 6:40–7:30 — Show a small measured complexity check
 
-Open **Complexity & experiment** and select **Measure BFS**, or open the saved benchmark in Classroom lab. Show input size and actual execution time together; explain fluctuations in small measurements. Use the current displayed results rather than memorized timings.
+Open **Complexity and benchmark** and select **Measure BFS**. Show input size and measured traversal time together. Explain fluctuations in small measurements.
 
 > “The adjacency-list BFS core takes O(V + E) time and O(V) auxiliary state. DFS and Kahn also take O(V + E). Kosaraju's SCC method has that time bound and stores a transpose. BST lookup takes O(h) key comparisons, with O(T) possible in a skewed tree.”
 
@@ -133,7 +134,7 @@ Leave the recorded evidence visible, or show a slide with the earlier repair's c
 
 > “The provider chooses actions; our harness resolves and validates them; tools change the working copy; a check reports what it tested. The visual trace exposes the classical algorithms in that process.”
 
-For a five-minute talk, keep the sample, cycle, and missing-CSS cases; omit the second upload and shorten traversal playback using shortcuts. For a ten-minute talk, add the second upload and a rehearsed live request. The live request can take longer than the script; do not make a successful paid call essential to demonstrating the algorithms.
+For a five-minute talk, keep the sample, cycle, and missing-CSS cases. Use the timeline to jump to a few traversal events. For a ten-minute talk, add the second upload and a rehearsed live request. Allow time for the model response.
 
 ## Questions the team should answer
 

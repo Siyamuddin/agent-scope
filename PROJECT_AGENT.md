@@ -1,8 +1,8 @@
 # AgentScope: upload a real static project
 
-The default home page (`/`) is a bounded HTML/CSS coding agent. Use **Load sample** to demonstrate Campus Coffee, or **Upload HTML + CSS** to upload one small, flat project (one to six files, at least one HTML file, and at most 10,000 UTF-8 bytes total). The built-in sample can also be imported manually from `sample-project/`.
+The workbench at `/` opens with the Campus Coffee sample in **Repair stylesheet**. Use **Upload files** to import a flat project of one to six HTML or CSS files, including an HTML file, totaling at most 10,000 UTF-8 bytes.
 
-**Classroom sequence:** show the plain website and start a local run. Step through a BST comparison, a BFS dequeue, a DFS visit, and a Kahn in-degree update in the algorithm inspector. Then advance to the actual file edit and current-revision check. The **After** preview changes with the displayed edit. Inspect the always-visible **The patch** panel, then download the edited file. The original stays untouched. The browser preview does not run scripts, load remote assets or submit forms. The agent does not run a shell or edit your disk.
+Open **Preview** to show the plain sample page, then start a local run. Use **Step** and the timeline to show a BST comparison, a BFS dequeue, a DFS visit, and a Kahn in-degree update. At the edit, compare **Before** and **After** in **Preview**. Open **Patch** to inspect and download the changed file. Advance to the stylesheet check to show its result above the workspace.
 
 | Algorithm | Role in this agent harness | State to point at |
 | --- | --- | --- |
@@ -16,7 +16,7 @@ The workspace graph distinguishes inventory edges from HTML stylesheet reference
 
 **Playback:** the inspector uses state snapshots emitted by the real algorithm functions, not a separate hand-drawn simulation. An algorithm call can compute several snapshots at once. Local mode waits for pending trace playback before advancing to the next tool. Back revisits history without undoing actions. In live mode, pause stops display playback only; the server can continue. Stop run aborts the live request.
 
-**Four useful cases:** use **Repair stylesheet** for Campus Coffee; upload the included `tests/fixtures/portfolio.html` and `tests/fixtures/palette.css`; select **Circular plan (edge case)** to show DFS/SCC rejecting the Read → Edit → Check → Read plan before an edit; and select **Missing CSS file** to show a missing target with no available replacement. The full 5–10 minute script is in `docs/DEMO_GUIDE.md`.
+Use **Repair stylesheet** for Campus Coffee. Upload `tests/fixtures/portfolio.html` and `tests/fixtures/palette.css` to demonstrate a different project. **Circular plan** shows how DFS and SCC detect a cycle before editing. **Missing CSS** shows a missing stylesheet with no available replacement. The full demonstration is in `docs/DEMO_GUIDE.md`.
 
 **Offline:** open `dist/AgentScope_Project.html` in Chrome. The deterministic local agent can fix one broken stylesheet link when exactly one local CSS file is available. It runs the same actual file tools, without contacting a model.
 
