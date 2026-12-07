@@ -38,7 +38,7 @@ const projectBundle='globalThis.AGENTSCOPE_OFFLINE=true;\n'+
 new Script(projectBundle,{filename:'AgentScope_Project.inline.js'});
 const portableMarkup=projectHTML
   .replace(/<link\b[^>]*href="\/project\.css"[^>]*>/,()=>'<style>'+projectCSS.replace(/<\/style/gi,'<\\/style')+'</style>')
-  .replace(/<script\b[^>]*src="\/project-ui\.mjs"[^>]*><\/script>/,'')
+  .replace(/[ \t]*<script\b[^>]*src="\/project-ui\.mjs"[^>]*><\/script>/,'')
   .replaceAll('href="/"','href="#"');
 // Validate the document markup before adding JavaScript: the embedded sample
 // intentionally contains a stylesheet link as source text, not a page asset.

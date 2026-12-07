@@ -2,7 +2,7 @@
 
 **Watch an agent work. Inspect the algorithms that make its tools work.**
 
-AgentScope is an educational web application for an Algorithms and Lab term project. The default home page is a **project workbench**: upload a small HTML/CSS site, step through the actual algorithms behind its tools, watch the working copy change, and download edited files. **Load sample** demonstrates Campus Coffee with a broken stylesheet link. Algorithm state and the Before/After previews belong to the same run. The original checkout-rule examples and full algorithm benchmarks remain available through **Classroom lab**.
+AgentScope is an educational workbench for an Algorithms and Lab term project. Upload a small HTML/CSS site, follow the algorithms behind a repair, and download edited files. **Repair stylesheet** opens with the Campus Coffee sample and a broken stylesheet link. The trace, preview, source, and patch all follow the selected event.
 
 The application exposes the agent's observable actions: tool requests, file reads, dependency checks, queue changes, code/configuration changes, and test results. It does **not** expose private model reasoning or reproduce the internal implementation of ChatGPT, Claude Code, or Codex.
 
@@ -10,7 +10,7 @@ The application exposes the agent's observable actions: tool requests, file read
 
 | Mode | Chooses tool calls | Runs tools and course algorithms | Needs a key |
 | --- | --- | --- | --- |
-| Local rules · no API | A deterministic local provider | Actual file tools and shared course algorithms | No |
+| Local rules | A deterministic local provider | Actual file tools and shared course algorithms | No |
 | Live OpenAI | An OpenAI model via the server | The same real algorithm/runtime code | Server configuration required |
 
 In either workbench mode, tools operate on the supplied project files in memory. Local mode specifically repairs one broken stylesheet link when exactly one local CSS file is available; it does not interpret arbitrary tasks. Live mode lets the model choose tools from observations. The original files remain untouched until you choose to save a downloaded edit.
@@ -25,7 +25,7 @@ Use Node.js 22 or later.
 npm start
 ```
 
-Open the local URL printed by the server. `/` opens the workbench; its **Classroom lab** link opens the original visualization. Local mode works without network access after the application loads. The project has no third-party runtime dependencies.
+Open the local URL printed by the server. Local mode works without network access after the workbench loads. The project has no third-party runtime dependencies.
 
 ```bash
 npm test
@@ -42,7 +42,7 @@ The benchmark command writes measured results to `public/benchmarks.json`. It do
 npm run standalone
 ```
 
-Open `dist/AgentScope_Project.html` for the portable project workbench, or `dist/AgentScope_Demo.html` for the original classroom lab and benchmarks. These files need no installation or network connection. **Live OpenAI mode is disabled in standalone files**; deploy the full source project, including `api/` and `lib/`, or run the local server for live calls. Rebuild after source changes. The builder reads the existing modules, so there is no separately maintained copy of the core algorithms.
+Open `dist/AgentScope_Project.html` to use the portable workbench offline. For **Live OpenAI**, run the local server or deploy the full source, including `api/` and `lib/`. Regenerate the portable file after changing the source.
 
 ## Enable live OpenAI mode
 
