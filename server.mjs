@@ -2,7 +2,7 @@ import http from 'node:http';
 import {readFile, stat} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
-const root=fileURLToPath(new URL('./public/',import.meta.url));
+const root=path.resolve(fileURLToPath(new URL('./public/',import.meta.url)));
 const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.md':'text/plain; charset=utf-8','.zip':'application/zip'};
 const server=http.createServer(async(req,res)=>{
   try{
