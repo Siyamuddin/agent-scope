@@ -1,0 +1,1369 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Follow real agent file edits through handwritten BST, BFS, DFS, topological sort and SCC."><title>AgentScope — Inside the agent</title><style>:root{color-scheme:dark;--bg:#0d151d;--panel:#14212d;--line:#2c4152;--muted:#a5b9c9;--text:#eaf1f6;--mint:#a5f0c5;--blue:#8ec6fa;--amber:#ffc785;--red:#ffa59c;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-synthesis:none}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-size:14px;line-height:1.5}main{max-width:1512px;padding:0 30px 20px;margin:auto}button,input,select{font:inherit;color:inherit;border:1px solid #3b5366;border-radius:7px;background:#1a2c3b;padding:8px 11px;min-height:37px}button,select,.upload-button{cursor:pointer}button{font-weight:600;white-space:nowrap}button:hover:not(:disabled){background:#294254;border-color:#6a8aa3}button:disabled{opacity:.37;cursor:default}button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,summary:focus-visible,.upload-button:focus-within{outline:2px solid var(--amber);outline-offset:3px}button.primary{background:var(--mint);color:#153627;border-color:var(--mint);font-weight:750;padding-left:19px;padding-right:19px}.primary:hover:not(:disabled){background:#c3ffdb}button.danger-quiet{color:var(--red);border-color:#6c4240;background:#2d2225}[hidden]{display:none!important}a{color:var(--blue);text-decoration:none}h1,h2,h3,p{margin:0}h2{font-size:18px;letter-spacing:-.025em;line-height:1.2}h3{font-size:14px;line-height:1.35}select{font-size:12px}input{min-width:0}summary{cursor:pointer;user-select:none}.site-header{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:17px 0;border-bottom:1px solid #263946}.brand{display:flex;align-items:center;gap:8px;color:var(--text);font-size:20px;font-weight:750;letter-spacing:-.04em}.brand-mark{font-size:29px;line-height:1;color:var(--mint)}.brand-tag{font:9px ui-monospace,monospace;letter-spacing:.08em;color:var(--muted);border-left:1px solid #3a4d5b;margin-left:7px;padding-left:15px}.lab-link{font-size:12px;color:var(--muted)}.hero{display:flex;align-items:center;justify-content:space-between;gap:25px;padding:23px 0 20px}.eyebrow{font:700 10px/1.7 ui-monospace,monospace;letter-spacing:.1em;color:var(--mint)}.hero h1{font-size:clamp(27px,3vw,42px);letter-spacing:-.055em;line-height:1.1;margin:5px 0 9px}.hero-description{color:var(--muted);font-size:13px}.scope-note{display:flex;align-items:start;gap:9px;color:var(--muted);font-size:11px;line-height:1.7;white-space:nowrap}.scope-note strong{font-weight:500;color:#d6e5ee}.status-dot{width:6px;height:6px;border-radius:50%;background:var(--mint);margin-top:6px;box-shadow:0 0 0 4px #a5f0c510}
+.setup-card{border:1px solid var(--line);border-radius:14px;padding:13px 16px 10px;background:var(--panel)}.setup-row{display:flex;align-items:end;gap:9px;flex-wrap:wrap}.setup-row label,.task-row label{display:flex;flex-direction:column;gap:3px;font-size:10px;color:var(--muted)}.preset-label select{min-width:203px}.mode-label{margin-left:auto}.mode-label select{min-width:169px}.upload-button{position:relative;border:1px dashed #566e80;border-radius:7px;padding:9px 12px;min-height:37px;font-size:12px!important;color:#d6e5ef!important;overflow:hidden;justify-content:center}.upload-button:hover{background:#213646}.upload-button input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}.task-row{display:flex;gap:10px;margin-top:10px;align-items:center}.task-row label.goal-label{flex-direction:row;align-items:center;flex:1;gap:10px}.goal-label input{width:100%;background:#101c26;border-color:#2c4355;font-size:12px;min-height:32px;padding:6px 9px;color:#c7d8e3}.goal-label input:read-only{color:#a6bdcc}.task-row #tokenLabel{flex:0 1 250px}.task-row #token{font-size:11px;min-height:30px;padding:5px 8px}.setup-foot{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:8px;color:var(--muted);font-size:10px}.file-list{display:flex;flex-wrap:wrap;gap:5px}.file-list span{padding:2px 7px;border:1px solid #314757;border-radius:4px;color:#c0d2df;font-family:ui-monospace,monospace}.run-status{display:flex;align-items:center;gap:9px;min-height:43px;padding:9px 2px}.badge{font:700 9px ui-monospace,monospace;letter-spacing:.06em;border:1px solid #345444;color:var(--mint);background:#153026;padding:3px 7px;border-radius:4px;white-space:nowrap}.badge.live{color:var(--blue);background:#172d43;border-color:#365777}#status{color:#b9ccd9;font-size:11px}
+.playback{border:1px solid var(--line);background:var(--panel);border-radius:14px;overflow:hidden;margin-bottom:13px}.transport{display:flex;align-items:center;gap:7px;padding:9px 12px}.transport button{font-size:11px;min-height:32px;padding:6px 10px;background:#1d3040}.transport .play-button{color:var(--mint);border-color:#40765b;min-width:77px;background:#20372e}.toolbar-divider{height:21px;width:1px;background:var(--line);margin:0 5px}.speed-label{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:10px}.speed-label select{min-height:29px;padding:3px 5px;background:#13212d;font-size:10px}.transport-end{margin-left:auto;display:flex;align-items:end;flex-direction:column}#eventCount{font:11px ui-monospace,monospace;color:#d3e3ed}#playbackNote{color:var(--muted);font-size:10px}.algorithm-shortcuts{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border-top:1px solid var(--line)}.algorithm-shortcuts button{min-width:0;border:0;border-right:1px solid var(--line);border-radius:0;background:#101e28;text-align:left;padding:8px 13px;display:flex;align-items:baseline;gap:7px;min-height:38px}.algorithm-shortcuts button:last-child{border-right:0}.algorithm-shortcuts button b{font-size:11px}.algorithm-shortcuts button span{font-size:9px;font-weight:400;color:var(--muted)}.algorithm-shortcuts button.active{box-shadow:inset 0 -2px var(--mint);color:var(--mint);background:#19342b}
+.workbench{display:grid;grid-template-columns:minmax(225px,.78fr) minmax(0,2.6fr);gap:13px;align-items:start}.preview-column{display:grid;gap:11px}.preview-card{border:1px solid var(--line);border-radius:14px;background:var(--panel);overflow:hidden}.panel-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:13px 15px 10px}.panel-heading .eyebrow{font-size:8px;color:var(--muted)}.panel-heading h2{margin-top:1px;font-size:17px}.mini-badge{padding:3px 6px;font:9px ui-monospace,monospace;color:var(--muted);border:1px solid #3a4e5c;border-radius:4px;white-space:nowrap}.mini-badge.changed{color:var(--amber);background:#3a2b1e;border-color:#77553b}.mini-badge.passed{color:var(--mint);background:#16362a;border-color:#36694e}.preview-card iframe{display:block;background:white;border:0;border-top:1px solid var(--line);width:100%;height:173px;color-scheme:light}.after-card{border-color:#355e4b}.preview-note{font-size:10px;color:var(--muted);padding:0 3px;line-height:1.6}.inspector{border:1px solid #3a5262;border-radius:14px;background:var(--panel);overflow:hidden;min-width:0}.inspector-heading{padding:15px 18px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px}.inspector-heading h2{font-size:23px;margin-top:3px;letter-spacing:-.035em}.algorithm-badge{border:1px solid #43645a;color:var(--mint);background:#16372d;border-radius:6px;padding:5px 9px;font:700 11px ui-monospace,monospace;white-space:nowrap}.current-event{margin:0 15px 13px;padding:10px 12px;border-radius:7px;border:1px solid #3b5668;background:#1b3040;display:flex;align-items:flex-start;gap:10px;min-height:65px}.event-kind{flex-shrink:0;font:700 8px ui-monospace,monospace;letter-spacing:.04em;color:var(--blue);border:1px solid #426787;border-radius:4px;padding:3px 5px;margin-top:1px;text-transform:uppercase;max-width:94px;overflow-wrap:anywhere}.current-event h3{font-size:12px;margin-bottom:3px;font-weight:650}.current-event p{font-size:10px;color:#b9cedd;line-height:1.55}.current-event.error{background:#352426;border-color:#7a4948}.current-event.error .event-kind{color:var(--red);border-color:#89534c}.inspector-body{display:grid;grid-template-columns:minmax(0,1fr) 224px;border-top:1px solid var(--line)}.diagram-area{min-width:0;background:radial-gradient(#6a859320 1px,transparent 1px);background-size:16px 16px}.graph-canvas{min-height:240px;display:flex;align-items:center;justify-content:center;overflow:hidden}.graph-canvas svg{width:100%;height:auto;display:block;max-height:335px;min-height:235px}.graph-empty{display:flex;flex-direction:column;align-items:center;text-align:center;padding:30px;max-width:350px;color:#c6d8e4}.empty-mark{font-size:43px;line-height:1;color:#5a8272;margin-bottom:12px}.graph-empty strong{font-size:15px;font-weight:550}.graph-empty p{color:var(--muted);font-size:11px;margin-top:7px}.graph-legend{min-height:29px;border-top:1px solid #263d4c;border-bottom:1px solid #263d4c;background:#10212bc2;display:flex;flex-wrap:wrap;align-items:center;gap:7px 11px;padding:7px 11px;font-size:8px;color:#b5cbd8}.legend-item{display:flex;align-items:center;gap:4px}.legend-dot{width:7px;height:7px;border-radius:2px;background:#354e61;border:1px solid #7392a5}.legend-dot.current{background:#725a35;border-color:var(--amber)}.legend-dot.queued{background:#274f72;border-color:var(--blue)}.legend-dot.done{background:#27543d;border-color:var(--mint)}.legend-dot.missing{border-style:dashed;border-color:var(--red);background:#492d32}.legend-line{width:17px;height:0;border-top:1px solid #99b6ce}.legend-line.dashed{border-top-style:dashed}.legend-note{font-size:8px;width:100%;color:#8fa9bb}
+.logic-panel{border-left:1px solid var(--line);padding:13px 12px;background:#101e29;min-width:0}.logic-heading{display:flex;justify-content:space-between;gap:5px;flex-wrap:wrap}.logic-heading .eyebrow{font-size:8px;color:#aac5d8}#snapshotPosition{font:9px ui-monospace,monospace;color:var(--muted)}.operation-explanation{margin:9px 0 14px;font-size:11px;line-height:1.7;min-height:67px;color:#d4e4ee;overflow-wrap:anywhere}.pseudocode-heading{font-size:10px;font-weight:650;color:#d7e6ee;margin-bottom:6px}.pseudocode-heading span{display:block;font-size:8px;color:#88a4b7;font-weight:400}.pseudocode{font:9px/1.8 ui-monospace,monospace;color:#9db5c8;list-style:none;margin:0;padding:0;counter-reset:code}.pseudocode li{counter-increment:code;position:relative;padding:5px 6px 5px 22px;border-left:2px solid transparent;border-radius:0 3px 3px 0;white-space:pre-wrap;overflow-wrap:anywhere}.pseudocode li:before{content:counter(code);position:absolute;left:6px;color:#648194;font-size:8px}.pseudocode li.current{background:#1e4536;border-color:var(--mint);color:#c6f5dc}.pseudocode li.current:before{color:var(--mint)}.purpose-note{margin-top:14px;padding-top:11px;border-top:1px solid #2a3e4c;font-size:9px;color:#9db6c9;line-height:1.65}.frame-note{font-size:8px;color:var(--amber);margin-top:8px}.state-panels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:#2a3e4c}.state-card{background:#122432;padding:9px 11px;min-height:68px;min-width:0}.state-card.wide{grid-column:1/-1}.state-card h4{margin:0 0 5px;display:flex;justify-content:space-between;align-items:center;font-size:9px;color:#91acbe;font-weight:600;letter-spacing:.04em;text-transform:uppercase}.state-card h4 span{font-size:8px;letter-spacing:0;text-transform:none;color:#6e91a7}.state-values{display:flex;flex-wrap:wrap;gap:4px;align-items:center;min-height:23px}.state-token{border:1px solid #3b6078;border-radius:4px;padding:3px 6px;font:9px ui-monospace,monospace;background:#1d374a;color:#d1e4ee;overflow-wrap:anywhere}.state-token.head{border-color:#8dc8ef;background:#203f59;color:#d4ebff}.state-token.top{border-color:#dab47e;background:#4c3b25;color:#ffe0b0}.state-token.good{border-color:#46795e;color:#b3edcc;background:#1e3d2e}.state-token.cycle{border-color:#995d59;color:#ffd3cc;background:#4e2c31}.state-empty{font:10px ui-monospace,monospace;color:#7895a9}.state-table{width:100%;border-collapse:collapse;font:8px/1.6 ui-monospace,monospace}.state-table th{text-align:left;color:#829fb3;font-weight:400;padding:2px 5px 2px 0}.state-table td{padding:2px 5px 2px 0;color:#c7dfed;overflow-wrap:anywhere}.state-table .infinite{color:#8aa0af}.state-table .zero{color:var(--mint)}.color-chip{display:inline-flex;align-items:center;gap:4px;color:#a1b5c3}.color-chip:before{content:'';height:6px;width:6px;border:1px solid #a0b3be;border-radius:50%}.color-chip.gray{color:var(--amber)}.color-chip.gray:before{background:#9c815c;border-color:var(--amber)}.color-chip.black{color:var(--mint)}.color-chip.black:before{background:var(--mint);border-color:var(--mint)}.component-group{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;font-size:9px;color:var(--mint)}
+.graph-edge{fill:none;stroke:#5b7c93;stroke-width:1.8}.graph-edge.contains{stroke-dasharray:5 5;stroke:#587181}.graph-edge.active{stroke:var(--amber);stroke-width:3}.graph-edge.back{stroke:var(--red);stroke-width:3}.edge-label{font:9px ui-monospace,monospace;fill:#8da9bc;paint-order:stroke;stroke:#14212d;stroke-width:4;stroke-linejoin:round}.graph-node rect{fill:#1b3143;stroke:#51748d;stroke-width:1.2}.graph-node .node-name{fill:#dceaf3;font:600 13px ui-monospace,monospace}.graph-node .node-meta{fill:#8facc2;font:10px ui-monospace,monospace}.graph-node.visited rect{fill:#203c31;stroke:#538d6b}.graph-node.visited .node-name{fill:#c4f3d8}.graph-node.queued rect{fill:#1f3e58;stroke:#80bae6}.graph-node.current rect{fill:#4d3c25;stroke:#f4c17d;stroke-width:2.2}.graph-node.current .node-name{fill:#ffdfad}.graph-node.current .node-meta{fill:#dfbe8b}.graph-node.missing rect{stroke-dasharray:5 4;stroke:#cc7e77;fill:#36252c}.graph-node.missing .node-meta{fill:#e59c95}.graph-node.current.missing rect{stroke:var(--amber);fill:#4d342c}.graph-node.component-0 rect{fill:#214833;stroke:#81cc9f}.graph-node.component-1 rect{fill:#263e5e;stroke:#8eb6f0}.graph-node.component-2 rect{fill:#493b5a;stroke:#c5a3ed}.graph-node.cycle rect{fill:#4b2a2d;stroke:#ffaaa0;stroke-width:2}.graph-caption{font:9px ui-monospace,monospace;fill:#91b0c4}
+.timeline-panel{margin-top:13px;border:1px solid var(--line);border-radius:14px;padding:12px 15px 7px;background:var(--panel)}.timeline-heading{display:flex;justify-content:space-between;align-items:center;gap:10px}.timeline-heading h2{font-size:13px;letter-spacing:0}.timeline-heading>span{font-size:10px;color:var(--muted)}.timeline{display:flex;gap:5px;overflow:auto;padding:9px 0 8px;min-height:53px;scrollbar-width:thin}.timeline:empty:before{content:'Tool lookup → file exploration → plan validation → read → edit → check';font:10px ui-monospace,monospace;color:#6c8a9e;margin:auto 0}.timeline button{flex-shrink:0;min-height:32px;padding:5px 9px;font-size:9px;background:#1b3040;border-color:#365268;color:#a5c0d2}.timeline button span{color:#7292a8;font-weight:400}.timeline button.active{border-color:#88c7a3;background:#244334;color:#c5f2d7}.timeline button.consumed{border-color:#3b6352;color:#a1ccb6}.timeline button[data-kind=blocked]{color:var(--red);border-color:#70413f}.scrubber-label{font-size:9px;color:var(--muted);display:flex;align-items:center;justify-content:space-between}.scrubber-label output{font:9px ui-monospace,monospace}#scrubber{display:block;width:100%;accent-color:var(--mint);padding:0;height:18px;min-height:18px;margin:0 0 5px;cursor:pointer;background:transparent;border:0}#journal{border-top:1px solid var(--line);padding-top:7px}#journal summary{font-size:10px;color:#b2c9d8;list-style-position:inside}#journalCount{font:9px ui-monospace,monospace;color:#7895a8;padding-left:6px}.action-log{list-style:none;padding:0;margin:7px 0;max-height:160px;overflow:auto;scrollbar-width:thin}.action-log li{display:flex;align-items:baseline;gap:10px;border-top:1px solid #203746;padding:5px 0;font-size:10px}.action-log button{border:0;border-radius:3px;background:transparent;color:#b7cbd9;text-align:left;padding:3px 5px;min-height:0;white-space:normal;font-weight:400}.log-index{font:9px ui-monospace,monospace;color:#6b8ba2;min-width:28px}.action-log .current{color:var(--mint)}
+.code-workbench{display:grid;grid-template-columns:1fr 1.35fr;gap:13px;margin-top:13px}.source-panel,.change-panel{min-width:0;border:1px solid var(--line);border-radius:14px;background:var(--panel);overflow:hidden}.code-workbench .panel-heading{padding-bottom:7px}.code-workbench .panel-heading select{font:10px ui-monospace,monospace;padding:4px 7px;min-height:28px;max-width:220px}.code-caption{font-size:10px;color:var(--muted);padding:0 15px 10px;min-height:27px}.source-code{margin:0;padding:13px 15px;background:#0c1a25;border-top:1px solid #293f50;font:10px/1.8 ui-monospace,monospace;min-height:157px;max-height:270px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;color:#bcd1df;tab-size:2}.diff-view{border-top:1px solid #293f50;min-height:157px;background:#0c1a25;max-height:300px;overflow:auto}.diff-empty{display:grid;place-items:center;text-align:center;min-height:155px;padding:20px;font-size:11px;color:#7e9bb0}.diff-grid{display:grid;grid-template-columns:1fr 1fr;min-width:0}.diff-side{min-width:0}.diff-side+.diff-side{border-left:1px solid #2a4354}.diff-side h4{margin:0;padding:6px 11px;background:#132535;font:9px ui-monospace,monospace;color:#8faebe;position:sticky;top:0;z-index:1}.code-line{display:grid;grid-template-columns:23px minmax(0,1fr);gap:4px;padding:3px 7px;font:9px/1.65 ui-monospace,monospace;min-height:21px}.line-number{color:#587387;font-size:8px;text-align:right;padding-right:3px;user-select:none}.code-line code{white-space:pre-wrap;overflow-wrap:anywhere;color:#b8cfdf}.code-line.removed{background:#56292b44}.code-line.added{background:#1e54394d}.code-line mark{border-radius:2px;color:inherit;padding:1px 0}.code-line.removed mark{background:#a7434982;color:#ffe0df}.code-line.added mark{background:#337951aa;color:#d2ffe3}.downloads{display:flex;flex-wrap:wrap;gap:7px;padding:0 13px}.downloads:empty{display:none}.downloads button{font-size:10px;color:var(--mint);border-color:#3b6b50;background:#1c372b;min-height:30px;margin:8px 0}.downloads small{color:var(--muted);align-self:center}.result-banner{display:flex;align-items:flex-start;gap:11px;margin-top:13px;border:1px solid var(--line);border-radius:10px;background:#14232e;padding:13px 16px}.result-banner>span{font-size:22px;line-height:1.2;color:#7f9bab}.result-banner h2{font-size:13px;margin-bottom:4px;letter-spacing:0}.result-banner p{font-size:10px;color:#a4bdce}.result-banner.success{border-color:#416f52;background:#183328}.result-banner.success>span,.result-banner.success h2{color:var(--mint)}.result-banner.blocked{border-color:#85504a;background:#34252a}.result-banner.blocked>span,.result-banner.blocked h2{color:var(--red)}.result-banner.pending{border-color:#6d5b3a;background:#2d2b23}.result-banner.pending>span,.result-banner.pending h2{color:var(--amber)}
+.learning-panel,.about-panel{margin-top:13px;border:1px solid var(--line);border-radius:10px;background:var(--panel);overflow:hidden}.learning-panel>summary,.about-panel>summary{padding:12px 15px;font-size:12px;font-weight:600}.summary-note{font-size:10px;color:var(--muted);font-weight:400;margin-left:12px}.learning-content{padding:0 16px 16px;display:grid;grid-template-columns:1.1fr 1fr;gap:25px;border-top:1px solid var(--line)}.learning-intro{font-size:11px;color:#afc8da;margin:14px 0 10px;line-height:1.65}.learning-intro em{font-style:normal;color:#d1ecde}.complexity-table{width:100%;border-collapse:collapse;font-size:10px;text-align:left}.complexity-table th{font-size:9px;color:#82a2b7;text-transform:uppercase;letter-spacing:.05em;font-weight:500}.complexity-table td,.complexity-table th{padding:8px 8px 8px 0;border-bottom:1px solid #2a4152}.complexity-table td:nth-child(2){font:10px ui-monospace,monospace;white-space:nowrap;color:var(--mint)}.complexity-table td:nth-child(3){color:var(--muted)}.fine-print{font-size:9px;color:#8faabc;line-height:1.65;margin-top:9px}.experiment{padding-top:15px}.experiment-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}.experiment-heading h3{font-size:12px}.experiment-heading button{font-size:10px;min-height:29px;padding:5px 9px;color:var(--mint)}.experiment>p{font-size:10px;color:var(--muted);line-height:1.65}.benchmark-empty{font-size:10px;color:#7898ac;border:1px dashed #365163;border-radius:7px;padding:25px 15px;text-align:center;margin-top:12px}.benchmark-table{border-collapse:collapse;width:100%;font:10px ui-monospace,monospace;margin-top:10px}.benchmark-table td,.benchmark-table th{text-align:right;padding:6px 8px;border-bottom:1px solid #2b4253}.benchmark-table th{color:#87a7bb;font-weight:400;font-size:9px}.benchmark-table td:last-child{color:var(--mint)}.about-panel>div{padding:0 16px 12px;font-size:11px;color:#9bb6ca;line-height:1.7}.about-panel p{margin-top:8px}.about-panel strong{color:#c9dfec;font-weight:600}footer{display:flex;justify-content:space-between;gap:15px;color:#7d98aa;font-size:9px;margin-top:18px}
+@media(max-width:1180px){main{padding:0 20px 20px}.scope-note{display:none}.workbench{grid-template-columns:245px minmax(0,1fr)}.inspector-body{grid-template-columns:minmax(0,1fr) 198px}.logic-panel{padding:11px 10px}.algorithm-shortcuts button{display:block;padding:8px 11px}.algorithm-shortcuts button span{display:block;margin-top:1px}.graph-node .node-name{font-size:14px}.state-card{padding:8px}.setup-row{gap:7px}.inspector-heading h2{font-size:21px}.brand-tag{display:none}}
+@media(max-width:980px){.workbench{grid-template-columns:215px minmax(0,1fr)}.inspector-body{grid-template-columns:1fr}.logic-panel{display:grid;grid-template-columns:1fr 1fr;gap:5px 15px;border-left:0;border-top:1px solid var(--line);padding:12px}.logic-heading{grid-column:1}.operation-explanation{grid-column:1;margin:0;min-height:0;grid-row:2/4}.pseudocode-heading{grid-row:1;grid-column:2}.pseudocode{grid-column:2;grid-row:2/5}.purpose-note{grid-column:1;grid-row:4;margin-top:5px;padding-top:7px}.frame-note{grid-column:1;grid-row:5}.graph-canvas svg{max-height:240px;min-height:210px}.preview-card iframe{height:230px}.setup-row .mode-label{margin-left:0}.setup-foot{align-items:start}.learning-content{grid-template-columns:1fr;gap:14px}.experiment{padding-top:0}}
+@media(max-width:740px){main{padding:0 12px 16px}.site-header{padding:13px 0}.brand{font-size:18px}.brand-mark{font-size:25px}.hero{padding:19px 0 15px}.hero h1{font-size:30px}.hero-description{font-size:11px}.setup-card{padding:11px}.setup-row .preset-label{flex:1}.preset-label select{width:100%;min-width:0}.setup-row .mode-label{flex:1}.mode-label select{width:100%;min-width:0}.setup-row .upload-button{flex:1;min-width:150px;text-align:center}.setup-row button{font-size:11px}.setup-row .primary{padding-left:12px;padding-right:12px}.task-row{flex-direction:column;align-items:stretch;gap:7px}.task-row #tokenLabel{flex:none}.setup-foot{display:block}.setup-foot>p+p{margin-top:5px}.workbench{grid-template-columns:1fr}.inspector{grid-row:1}.preview-column{grid-row:2;grid-template-columns:1fr 1fr;gap:9px}.preview-note{grid-column:1/-1;font-size:9px}.preview-card iframe{height:155px}.panel-heading{padding:10px}.panel-heading h2{font-size:16px}.panel-heading .eyebrow{font-size:7px}.mini-badge{font-size:8px;padding:2px 4px}.inspector-body{grid-template-columns:minmax(0,1fr) 205px}.logic-panel{display:block;border-top:0;border-left:1px solid var(--line);padding:12px}.operation-explanation{margin:9px 0 11px;min-height:55px}.purpose-note{margin-top:12px;padding-top:10px}.frame-note{margin-top:7px}.graph-canvas svg{min-height:235px;max-height:275px}.algorithm-shortcuts{grid-template-columns:repeat(3,minmax(0,1fr))}.algorithm-shortcuts button{border-bottom:1px solid var(--line);padding:7px 11px;display:flex;gap:7px}.algorithm-shortcuts button:nth-child(3n){border-right:0}.algorithm-shortcuts button:nth-child(n+4){border-bottom:0}.algorithm-shortcuts button span{font-size:8px}.algorithm-shortcuts button b{font-size:10px}.transport{gap:5px;padding:8px}.transport button{padding:6px 8px;font-size:10px}.toolbar-divider{display:none}.speed-label{font-size:9px;gap:3px}#playbackNote{display:none}#eventCount{font-size:9px}.transport .play-button{min-width:67px}.timeline-heading>span{font-size:9px;max-width:170px;text-align:right}.code-workbench{grid-template-columns:1fr}.code-workbench .panel-heading{padding:12px}.summary-note{display:none}.run-status{padding:8px 1px;align-items:start;gap:7px}#status{font-size:10px}.badge{font-size:8px}.source-code{max-height:210px}.inspector-heading h2{font-size:21px}}
+@media(max-width:540px){.hero h1{font-size:28px}.hero-description{max-width:380px}.inspector-body{grid-template-columns:1fr}.logic-panel{display:grid;grid-template-columns:1fr 1fr;border-left:0;border-top:1px solid var(--line);gap:6px 11px;padding:11px}.logic-heading{grid-column:1}.operation-explanation{grid-column:1;grid-row:2/4;margin:0;font-size:10px}.pseudocode-heading{grid-column:2;grid-row:1;font-size:9px}.pseudocode{grid-column:2;grid-row:2/5;font-size:8px}.pseudocode li{padding:4px 4px 4px 20px}.purpose-note{grid-column:1;grid-row:4;font-size:8px;margin-top:3px;padding-top:7px}.frame-note{grid-column:1;grid-row:5;font-size:8px}.graph-canvas svg{height:auto;max-height:260px;min-height:190px}.graph-canvas{min-height:190px}.transport #replay span,.transport #back span{display:none}.transport #replay,.transport #back{min-width:30px}.speed-label{font-size:0}.speed-label select{font-size:10px}#eventCount{font-size:8px}.algorithm-shortcuts button{display:block;padding:6px 11px;min-height:40px}.preview-card .panel-heading{align-items:start}.preview-card .mini-badge{max-width:78px;overflow:hidden;text-overflow:ellipsis}.timeline-panel{padding:11px 11px 7px}.diff-grid{grid-template-columns:1fr}.diff-side+.diff-side{border-left:0;border-top:1px solid var(--line)}.complexity-table{font-size:9px}.complexity-table td:nth-child(2){font-size:9px}.complexity-table td:last-child{font-size:8px}footer{display:block;font-size:8px}footer span{display:block;margin-bottom:4px}.setup-row .mode-label{flex-basis:150px}.setup-row .upload-button{flex-basis:150px;flex-grow:0}.inspector-heading h2{font-size:20px}.algorithm-badge{font-size:10px}.current-event{padding:9px;gap:8px}.current-event h3{font-size:11px}.current-event p{font-size:9px}.state-card h4{font-size:8px}.state-token{font-size:8px}}
+/* The demonstration should remain readable on a classroom projector. */
+.preview-card iframe{height:240px}.current-event h3{font-size:14px}.current-event p{font-size:12px}.operation-explanation{font-size:13px}.pseudocode{font-size:11px}.pseudocode-heading{font-size:12px}.pseudocode-heading span{font-size:10px}.logic-heading .eyebrow{font-size:9px}.purpose-note{font-size:11px}.frame-note{font-size:10px}.state-card h4{font-size:11px}.state-card h4 span{font-size:10px}.state-token{font-size:11px}.state-table{font-size:11px}.state-empty{font-size:11px}.graph-legend{font-size:10px}.legend-note{font-size:10px}.inspector-body{grid-template-columns:minmax(0,1fr) 245px}.graph-canvas svg{min-height:265px}.graph-canvas{min-height:265px}.code-line{font-size:11px}.source-code{font-size:11px}.code-caption{font-size:11px}.preview-note{font-size:11px}.current-event{min-height:78px}.logic-panel{padding:13px}.graph-node .node-name{font-size:16px}.graph-node .node-meta{font-size:12px}.graph-caption{font-size:12px}.edge-label{font-size:11px}
+@media(max-width:1180px){.inspector-body{grid-template-columns:1fr}.logic-panel{display:grid;grid-template-columns:1fr 1fr;gap:7px 16px;border-left:0;border-top:1px solid var(--line)}.logic-heading{grid-column:1}.operation-explanation{grid-column:1;grid-row:2/4;margin:0;min-height:0}.pseudocode-heading{grid-column:2;grid-row:1}.pseudocode{grid-column:2;grid-row:2/5}.purpose-note{grid-column:1;grid-row:4;margin-top:4px;padding-top:7px}.frame-note{grid-column:1;grid-row:5}.graph-canvas svg{min-height:245px;max-height:285px}.graph-canvas{min-height:245px}.preview-card iframe{height:270px}}
+@media(max-width:740px){.preview-card iframe{height:220px}.graph-canvas svg{min-height:235px;max-height:280px}.graph-canvas{min-height:235px}.operation-explanation{font-size:12px}.purpose-note{font-size:10px}.current-event h3{font-size:13px}.current-event p{font-size:11px}.state-card h4{font-size:10px}.state-token{font-size:10px}.state-table{font-size:10px}.graph-legend{font-size:9px}.legend-note{font-size:9px}.pseudocode{font-size:10px}.pseudocode-heading{font-size:11px}}
+@media(max-width:420px){.preview-column{grid-template-columns:1fr}.preview-card iframe{height:220px}.logic-panel{grid-template-columns:1fr;gap:6px}.logic-heading,.operation-explanation,.pseudocode-heading,.pseudocode,.purpose-note,.frame-note{grid-column:1;grid-row:auto}.pseudocode-heading{margin-top:8px}.operation-explanation{font-size:12px}.pseudocode{font-size:11px}.state-panels{grid-template-columns:1fr}.state-card.wide{grid-column:1}.state-table{font-size:11px}.state-token{font-size:11px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+</style></head>
+<body><main>
+<header class="site-header"><a class="brand" href="#" aria-label="AgentScope home"><span class="brand-mark" aria-hidden="true">◈</span> AgentScope <span class="brand-tag">ALGORITHM WORKBENCH</span></a></header>
+<section class="hero"><div><p class="eyebrow">REAL FILES. VISIBLE ALGORITHMS.</p><h1>See what makes an agent work.</h1><p class="hero-description">Follow a file repair from tool lookup to checked change. Pause on the tree, the graph, the queue—and the code.</p></div><div class="scope-note"><span class="status-dot"></span><span>Our agent harness, made visible.<br><strong>Actual execution snapshots.</strong></span></div></section>
+<form id="controls" class="setup-card"><div class="setup-row"><label class="preset-label">Demo scenario<select id="scenario"><option value="repair">Repair stylesheet</option><option value="cycle">Circular plan (edge case)</option><option value="missing">Missing CSS file</option><option value="custom" hidden>Your uploaded project</option></select></label><button id="sample" type="button">Load sample</button><label class="upload-button">Upload HTML + CSS<input id="upload" type="file" multiple accept=".html,.css" aria-label="Upload HTML and CSS files"></label><label class="mode-label">Agent mode<select id="mode"><option value="local">Local rules · no API</option><option value="live">Live OpenAI</option></select></label><button id="run" type="submit" class="primary">▶ Run agent</button><button id="stop" type="button" class="danger-quiet" hidden>Stop run</button></div><div class="task-row"><label class="goal-label"><span>Task</span><input id="goal" maxlength="2000" aria-label="Task for the agent"></label><label id="tokenLabel" hidden>Presenter passphrase<input id="token" type="password" autocomplete="off" placeholder="Separate from the API key"></label></div><div class="setup-foot"><p id="projectFiles" class="file-list"></p><p id="scenarioNote">The sample HTML points to a CSS filename that does not exist.</p></div></form>
+<div class="run-status"><span id="modeBadge" class="badge">LOCAL RULES</span><p id="status" role="status" aria-live="polite">Ready. Run the agent, or press Step to start paused.</p></div>
+<section class="playback" aria-label="Execution playback"><div class="transport"><button id="back" type="button" title="Previous recorded event (Left arrow)" aria-label="Previous recorded event">← <span>Back</span></button><button id="play" type="button" class="play-button" title="Play or pause the trace (Space)"><span id="playIcon" aria-hidden="true">▶</span> <span id="playText">Play</span></button><button id="step" type="button" title="Next event (Right arrow)">Step →</button><button id="replay" type="button" title="Replay already recorded events">↻ <span>Replay</span></button><span class="toolbar-divider"></span><label class="speed-label">Speed<select id="speed"><option value="850">0.5×</option><option value="420" selected>1×</option><option value="210">2×</option><option value="90">4×</option></select></label><div class="transport-end"><span id="eventCount">No events yet</span><span id="playbackNote">Step also starts a run</span></div></div><nav id="shortcuts" class="algorithm-shortcuts" aria-label="Jump to a recorded algorithm"><button type="button" data-algorithm="BST" disabled><b>BST</b><span>Find the tool</span></button><button type="button" data-algorithm="BFS" disabled><b>BFS</b><span>Explore files</span></button><button type="button" data-algorithm="DFS" disabled><b>DFS</b><span>Check cycles</span></button><button type="button" data-algorithm="TOPO" disabled><b>Topological</b><span>Order tasks</span></button><button type="button" data-algorithm="SCC" disabled><b>SCC</b><span>Locate a loop</span></button><button type="button" data-algorithm="edit" disabled><b>Code change</b><span>Inspect the patch</span></button></nav></section>
+<div class="workbench"><section class="preview-column" aria-label="Actual project previews"><div class="preview-card"><div class="panel-heading"><div><span class="eyebrow">ORIGINAL FILES</span><h2>Before</h2></div><span class="mini-badge">Read only</span></div><iframe title="Original project preview" id="before" sandbox=""></iframe></div><div class="preview-card after-card"><div class="panel-heading"><div><span class="eyebrow">VISIBLE WORKING COPY</span><h2>After</h2></div><span id="afterState" class="mini-badge">Unchanged</span></div><iframe title="Working copy at the selected event" id="after" sandbox=""></iframe></div><p class="preview-note">After and downloads follow the selected event. Rewinding replays history; it does not rerun tools.</p></section>
+<section class="inspector" aria-label="Algorithm inspector"><div class="inspector-heading"><div><p class="eyebrow">ALGORITHM INSPECTOR</p><h2 id="algorithmTitle">Ready to open the hood</h2></div><span id="algorithmBadge" class="algorithm-badge">WAITING</span></div><div class="current-event"><span id="eventKind" class="event-kind">START</span><div><h3 id="action">One event at a time.</h3><p id="detail">Run or Step to see the real operations behind a file repair.</p></div></div><div class="inspector-body"><div class="diagram-area"><div id="graph" class="graph-canvas"></div><div id="graphLegend" class="graph-legend"></div><div id="state" class="state-panels"></div></div><aside class="logic-panel"><div class="logic-heading"><span class="eyebrow">WHAT THIS OPERATION DOES</span><span id="snapshotPosition"></span></div><p id="operationExplanation" class="operation-explanation"></p><div class="pseudocode-heading">Pseudocode <span>highlight = current event</span></div><ol id="pseudocode" class="pseudocode"></ol><p id="purpose" class="purpose-note"></p><p id="frameNote" class="frame-note"></p></aside></div></section></div>
+<section class="timeline-panel" aria-label="Recorded execution timeline"><div class="timeline-heading"><h2>Execution timeline</h2><span id="timelineHint">Recorded stages appear as the agent runs.</span></div><div id="timeline" class="timeline"></div><label class="scrubber-label" for="scrubber">Selected event <output id="scrubberValue">0</output></label><input id="scrubber" type="range" min="0" max="0" value="0" disabled aria-label="Select a recorded event"><details id="journal"><summary>Tool calls and decisions <span id="journalCount">0</span></summary><ol id="actions" class="action-log"></ol></details></section>
+<section class="code-workbench" aria-label="Actual source and changes"><div class="source-panel"><div class="panel-heading"><div><span class="eyebrow">READ TOOL OUTPUT</span><h2>Opened source</h2></div><select id="readFile" aria-label="Select a file read by the agent" disabled><option>No file opened yet</option></select></div><p id="readCaption" class="code-caption">Source appears after an actual read event.</p><pre id="readCode" class="source-code"></pre></div><div class="change-panel"><div class="panel-heading"><div><span class="eyebrow">ACTUAL FILE CHANGE</span><h2>The patch</h2></div><select id="changedFile" aria-label="Select a changed file" disabled><option>No edits yet</option></select></div><p id="diffCaption" class="code-caption">Removed and added text will be highlighted when an edit becomes visible.</p><div id="diff" class="diff-view"></div><div id="downloads" class="downloads"></div></div></section>
+<section id="result" class="result-banner" aria-live="polite"><span id="resultIcon" aria-hidden="true">○</span><div><h2 id="resultTitle">No file changes yet.</h2><p id="resultDetail">The original upload stays untouched. Downloads are separate working copies.</p></div></section>
+<details class="learning-panel"><summary><span>Complexity &amp; experiment</span><span class="summary-note">Course algorithms, measured on this device</span></summary><div class="learning-content"><div><p class="learning-intro">These algorithms run in <em>our surrounding agent harness</em>. This is not a view of OpenAI’s model internals.</p><table class="complexity-table"><thead><tr><th>Operation</th><th>Time</th><th>What to watch</th></tr></thead><tbody><tr><td>BST lookup</td><td>O(h), worst O(T)</td><td>String comparisons choose left or right.</td></tr><tr><td>BFS exploration</td><td>O(V + E)</td><td>Queue front leaves; new neighbors join the back.</td></tr><tr><td>DFS cycle check</td><td>O(V + E)</td><td>A back edge to a gray ancestor proves a cycle.</td></tr><tr><td>Topological sort</td><td>O(V + E)</td><td>Zero-indegree tasks enter the ready queue.</td></tr><tr><td>Kosaraju SCC</td><td>O(V + E)</td><td>Finish order, reversed edges, then groups.</td></tr></tbody></table><p class="fine-print">V = vertices, E = edges, T = tools, h = tree height. BST assumes bounded key length; general string comparison also depends on key length. Bounds exclude graph construction, parsing, model calls and copied display snapshots.</p></div><div class="experiment"><div class="experiment-heading"><h3>Tiny empirical check</h3><button id="benchmark" type="button">Measure BFS</button></div><p>The same BFS, on chains of growing size. Tracing is off; construction is outside the timed region.</p><div id="benchmarkOutput"><p class="benchmark-empty">Compare input size, edge checks and measured time.</p></div><p class="fine-print">Average per traversal after warm-up. Browser timing and JIT optimization vary; measurements do not prove Big-O.</p></div></div></details>
+<details class="about-panel"><summary>How playback and verification work</summary><div><p><strong>Local rules:</strong> one real tool call computes a batch of snapshots. The next tool waits until the batch is displayed. Back and Replay read the recording; they never repeat a call.</p><p><strong>Live OpenAI:</strong> the server may continue while the trace is paused. Pause controls display; Stop aborts the request. The model selects tools and proposes the patch. Our code runs the displayed algorithms and edit.</p><p><strong>Verification:</strong> the check confirms that local HTML stylesheet links resolve to uploaded CSS. It does not prove every prompt requirement, CSS correctness or a complete visual test.</p><p><strong>Preview:</strong> static HTML/CSS only; scripts, external content and form submission are disabled. Live mode sends files the model reads to OpenAI. Enter the presenter passphrase here; the API key belongs on the server.</p></div></details>
+<footer><span>AgentScope · Algorithms, in context.</span><span>Keyboard: ← Back · → Step · Space Play/Pause</span></footer>
+</main><script>globalThis.AGENTSCOPE_OFFLINE=true;
+const AgentScopeCore = (() => {
+'use strict';
+/**
+ * AgentScope — independently implemented course algorithms.
+ *
+ * All graph vertices have numeric IDs 0..n-1. Graph adjacency is stored as
+ * arrays of neighbor IDs, never Map/Set/dictionary lookups. Object records
+ * describe nodes/results; they are not associative indexes. No built-in sort
+ * or graph/heap libraries are used.
+ *
+ * trace=false disables all snapshots. Bounds below exclude trace snapshots,
+ * which deliberately copy O(V) display state per event on the tiny demo graphs.
+ */
+
+function integer(value, name, minimum = 0) {
+  if (!Number.isInteger(value) || value < minimum) {
+    throw new RangeError(`${name} must be an integer >= ${minimum}.`);
+  }
+}
+
+/** Fixed-capacity circular queue. Enqueue/dequeue O(1), storage O(capacity). */
+class Queue {
+  constructor(capacity = 16) {
+    integer(capacity, 'Queue capacity', 1);
+    this.capacity = capacity;
+    this.data = new Array(capacity);
+    this.head = 0;
+    this.tail = 0;
+    this.size = 0;
+  }
+  enqueue(value) {
+    if (this.size === this.capacity) throw new RangeError('Queue overflow.');
+    this.data[this.tail] = value;
+    this.tail = (this.tail + 1) % this.capacity;
+    this.size++;
+  }
+  dequeue() {
+    if (!this.size) throw new RangeError('Queue underflow.');
+    const value = this.data[this.head];
+    this.data[this.head] = undefined;
+    this.head = (this.head + 1) % this.capacity;
+    this.size--;
+    return value;
+  }
+  peek() {
+    if (!this.size) throw new RangeError('Queue underflow.');
+    return this.data[this.head];
+  }
+  push(value) { this.enqueue(value); }
+  pop() { return this.dequeue(); }
+  isEmpty() { return this.size === 0; }
+  values() {
+    const values = new Array(this.size);
+    for (let i = 0; i < this.size; i++) values[i] = this.data[(this.head + i) % this.capacity];
+    return values;
+  }
+}
+
+/** Fixed-capacity array stack. Push/pop/peek O(1), storage O(capacity). */
+class Stack {
+  constructor(capacity = 1024) {
+    integer(capacity, 'Stack capacity', 1);
+    this.capacity = capacity;
+    this.data = new Array(capacity);
+    this.size = 0;
+  }
+  push(value) {
+    if (this.size === this.capacity) throw new RangeError('Stack overflow.');
+    this.data[this.size++] = value;
+  }
+  pop() {
+    if (!this.size) throw new RangeError('Stack underflow.');
+    const value = this.data[--this.size];
+    this.data[this.size] = undefined;
+    return value;
+  }
+  peek() {
+    if (!this.size) throw new RangeError('Stack underflow.');
+    return this.data[this.size - 1];
+  }
+  isEmpty() { return this.size === 0; }
+  values() {
+    const values = new Array(this.size);
+    for (let i = 0; i < this.size; i++) values[i] = this.data[i];
+    return values;
+  }
+}
+
+/** Directed adjacency-list graph. Construction/storage O(V+E). Parallel edges are allowed. */
+class Graph {
+  constructor(n, edges = []) {
+    integer(n, 'Vertex count');
+    if (!Array.isArray(edges)) throw new TypeError('Edges must be an array.');
+    this.n = n;
+    this.adj = new Array(n);
+    this.edges = new Array(edges.length);
+    for (let i = 0; i < n; i++) this.adj[i] = [];
+    for (let i = 0; i < edges.length; i++) {
+      const edge = edges[i];
+      if (!Array.isArray(edge) || edge.length < 2) throw new TypeError('Each edge must contain [from, to].');
+      const u = edge[0], v = edge[1];
+      this.validateVertex(u);
+      this.validateVertex(v);
+      this.edges[i] = [u, v];
+      this.adj[u][this.adj[u].length] = v;
+    }
+  }
+  validateVertex(v) {
+    integer(v, 'Vertex');
+    if (v >= this.n) throw new RangeError(`Vertex ${v} is outside this graph.`);
+  }
+  indegree() {
+    const result = new Array(this.n).fill(0);
+    for (let i = 0; i < this.edges.length; i++) result[this.edges[i][1]]++;
+    return result;
+  }
+  transpose() {
+    const edges = new Array(this.edges.length);
+    for (let i = 0; i < edges.length; i++) edges[i] = [this.edges[i][1], this.edges[i][0]];
+    return new Graph(this.n, edges);
+  }
+}
+
+function emit(events, trace, algorithm, type, message, detail = {}) {
+  if (!trace) return;
+  events[events.length] = { algorithm, type, message, node: -1, edge: null, ...detail };
+}
+
+function stackVertices(stack) {
+  const result = new Array(stack.size);
+  for (let i = 0; i < stack.size; i++) {
+    const value = stack.data[i];
+    result[i] = typeof value === 'number' ? value : value.node;
+  }
+  return result;
+}
+
+/**
+ * BFS: O(V+E) time, O(V) auxiliary storage. Returns
+ * {order, distances, parents, events, checks}; unreachable distances are Infinity.
+ */
+function bfs(graph, source = 0, trace = true) {
+  if (!(graph instanceof Graph)) throw new TypeError('Expected a Graph.');
+  const distances = new Array(graph.n).fill(Infinity);
+  const parents = new Array(graph.n).fill(-1);
+  const discovered = new Array(graph.n).fill(false);
+  const order = [], events = [];
+  if (graph.n === 0) {
+    emit(events, trace, 'BFS', 'done', 'Empty graph: there is nothing to explore.', { queue: [], visited: [], order: [] });
+    return { order, distances, parents, events, checks: 0 };
+  }
+  graph.validateVertex(source);
+  const queue = new Queue(graph.n);
+  let checks = 0;
+  distances[source] = 0;
+  discovered[source] = true;
+  queue.enqueue(source);
+  const record = (type, message, node = -1, edge = null) => {
+    if (trace) emit(events, true, 'BFS', type, message, { node, edge, queue: queue.values(), visited: order.slice(), order: order.slice(), distances: distances.slice(), parents: parents.slice(), active: node < 0 ? [] : [node] });
+  };
+  record('enqueue', `Discover vertex ${source} and enqueue it at distance 0.`, source);
+  while (queue.size) {
+    const u = queue.dequeue();
+    order[order.length] = u;
+    record('visit', `Dequeue vertex ${u}; inspect its outgoing dependencies.`, u);
+    for (let j = 0; j < graph.adj[u].length; j++) {
+      const v = graph.adj[u][j];
+      checks++;
+      if (!discovered[v]) {
+        discovered[v] = true;
+        parents[v] = u;
+        distances[v] = distances[u] + 1;
+        queue.enqueue(v);
+        record('enqueue', `Discover vertex ${v} through ${u}; distance ${distances[v]}.`, v, [u, v]);
+      } else record('skip', `Vertex ${v} is already discovered; do not enqueue it again.`, u, [u, v]);
+    }
+  }
+  record('done', `Exploration complete: ${order.length} of ${graph.n} vertices reachable.`);
+  return { order, distances, parents, events, checks };
+}
+
+/**
+ * Iterative full DFS forest: O(V+E) time, O(V) auxiliary storage. Colors are
+ * 0=white, 1=gray, 2=black. A back edge goes to a gray ancestor (including self).
+ * Returns {order,finishOrder,discovery,finish,parents,backEdges,events,checks}.
+ */
+function dfs(graph, trace = true) {
+  if (!(graph instanceof Graph)) throw new TypeError('Expected a Graph.');
+  const colors = new Array(graph.n).fill(0);
+  const discovery = new Array(graph.n).fill(0), finish = new Array(graph.n).fill(0);
+  const parents = new Array(graph.n).fill(-1);
+  const stack = new Stack(Math.max(1, graph.n));
+  const order = [], finishOrder = [], backEdges = [], events = [];
+  let clock = 0, checks = 0;
+  const record = (type, message, node = -1, edge = null) => {
+    if (trace) emit(events, true, 'DFS', type, message, { node, edge, stack: stackVertices(stack), visited: order.slice(), order: order.slice(), colors: colors.slice(), discovery: discovery.slice(), finish: finish.slice(), active: stackVertices(stack) });
+  };
+  record('start', 'Visit every component; keep unfinished vertices on a custom stack.');
+  for (let root = 0; root < graph.n; root++) {
+    if (colors[root] !== 0) continue;
+    colors[root] = 1;
+    discovery[root] = ++clock;
+    order[order.length] = root;
+    stack.push({ node: root, next: 0 });
+    record('discover', `Start a new DFS tree at vertex ${root}.`, root);
+    while (stack.size) {
+      const frame = stack.peek(), u = frame.node;
+      if (frame.next < graph.adj[u].length) {
+        const v = graph.adj[u][frame.next++];
+        checks++;
+        if (colors[v] === 0) {
+          parents[v] = u;
+          colors[v] = 1;
+          discovery[v] = ++clock;
+          order[order.length] = v;
+          stack.push({ node: v, next: 0 });
+          record('discover', `Tree edge ${u} → ${v}; descend into vertex ${v}.`, v, [u, v]);
+        } else if (colors[v] === 1) {
+          backEdges[backEdges.length] = [u, v];
+          record('back-edge', `Back edge ${u} → ${v}: an unfinished ancestor proves a directed cycle.`, v, [u, v]);
+        } else record('skip', `Vertex ${v} is finished; continue exploring vertex ${u}.`, u, [u, v]);
+      } else {
+        stack.pop();
+        colors[u] = 2;
+        finish[u] = ++clock;
+        finishOrder[finishOrder.length] = u;
+        record('finish', `Finish vertex ${u} at time ${finish[u]} and pop its frame.`, u);
+      }
+    }
+  }
+  record('done', `DFS complete: ${backEdges.length} back edge(s) found.`);
+  return { order, finishOrder, discovery, finish, parents, backEdges, events, checks };
+}
+
+/**
+ * Kahn topological sort: O(V+E) time, O(V) auxiliary storage. 'blocked' is the
+ * unscheduled remainder, which can include downstream tasks outside any cycle.
+ * Use SCC to distinguish actual cycle members from merely blocked dependents.
+ */
+function topologicalSort(graph, trace = true) {
+  if (!(graph instanceof Graph)) throw new TypeError('Expected a Graph.');
+  const indegree = graph.indegree();
+  const queue = new Queue(Math.max(1, graph.n));
+  const order = [], events = [];
+  let checks = graph.edges.length;
+  for (let v = 0; v < graph.n; v++) if (indegree[v] === 0) queue.enqueue(v);
+  const record = (type, message, node = -1, edge = null) => {
+    if (trace) emit(events, true, 'Topological Sort', type, message, { node, edge, queue: queue.values(), indegree: indegree.slice(), order: order.slice(), visited: order.slice(), active: node < 0 ? [] : [node] });
+  };
+  record('ready', 'Count prerequisites and enqueue all vertices with zero in-degree.');
+  while (queue.size) {
+    const u = queue.dequeue();
+    order[order.length] = u;
+    record('schedule', `Schedule vertex ${u}: every prerequisite has already been scheduled.`, u);
+    for (let j = 0; j < graph.adj[u].length; j++) {
+      const v = graph.adj[u][j];
+      checks++;
+      indegree[v]--;
+      if (indegree[v] === 0) {
+        queue.enqueue(v);
+        record('unlock', `Remove dependency ${u} → ${v}; vertex ${v} is now ready.`, v, [u, v]);
+      } else record('decrement', `Remove dependency ${u} → ${v}; ${indegree[v]} prerequisite(s) remain.`, v, [u, v]);
+    }
+  }
+  const cyclic = order.length !== graph.n;
+  const blocked = [];
+  for (let v = 0; v < graph.n; v++) if (indegree[v] > 0) blocked[blocked.length] = v;
+  record(cyclic ? 'blocked' : 'done', cyclic ? `Cycle detected: ${blocked.length} task(s) remain unscheduled. Some can be downstream of the cycle.` : `Valid order found for all ${graph.n} tasks.`);
+  return { order, cyclic, blocked, indegree, events, checks };
+}
+
+/**
+ * Kosaraju SCC: O(V+E) time and O(V+E) space including a transposed graph.
+ * Returns all components, componentOf, cyclicComponents, cyclicComponentIds.
+ * A singleton is cyclic only if it has a self-loop.
+ */
+function stronglyConnectedComponents(graph, trace = true) {
+  if (!(graph instanceof Graph)) throw new TypeError('Expected a Graph.');
+  const first = dfs(graph, trace), events = [];
+  emit(events, trace, 'SCC', 'pass', 'Pass 1: compute DFS finish order on the original graph.', { phase: 'finish-order', components: [] });
+  if (trace) for (let i = 0; i < first.events.length; i++) {
+    events[events.length] = { ...first.events[i], algorithm: 'SCC', phase: 'finish-order', components: [] };
+  }
+  const transposed = graph.transpose();
+  const componentOf = new Array(graph.n).fill(-1);
+  const selfLoop = new Array(graph.n).fill(false);
+  for (let i = 0; i < graph.edges.length; i++) {
+    if (graph.edges[i][0] === graph.edges[i][1]) selfLoop[graph.edges[i][0]] = true;
+  }
+  const components = [], cyclicComponents = [], cyclicComponentIds = [], order = [];
+  const stack = new Stack(Math.max(1, graph.n));
+  let checks = first.checks + graph.edges.length;
+  const record = (type, message, node = -1, edge = null) => {
+    if (!trace) return;
+    const copy = new Array(components.length);
+    for (let i = 0; i < components.length; i++) copy[i] = components[i].slice();
+    emit(events, true, 'SCC', type, message, { phase: 'transpose', node, edge, stack: stackVertices(stack), visited: order.slice(), order: order.slice(), components: copy, componentOf: componentOf.slice(), active: stackVertices(stack) });
+  };
+  record('transpose', 'Reverse all edges, then explore in decreasing finish time.');
+  for (let i = first.finishOrder.length - 1; i >= 0; i--) {
+    const root = first.finishOrder[i];
+    if (componentOf[root] !== -1) continue;
+    const id = components.length, component = [];
+    components[id] = component;
+    componentOf[root] = id;
+    component[component.length] = root;
+    order[order.length] = root;
+    stack.push({ node: root, next: 0 });
+    record('component-start', `Start strongly connected component ${id + 1} at vertex ${root}.`, root);
+    while (stack.size) {
+      const frame = stack.peek(), u = frame.node;
+      if (frame.next < transposed.adj[u].length) {
+        const v = transposed.adj[u][frame.next++];
+        checks++;
+        if (componentOf[v] === -1) {
+          componentOf[v] = id;
+          component[component.length] = v;
+          order[order.length] = v;
+          stack.push({ node: v, next: 0 });
+          record('component-add', `Vertex ${v} joins component ${id + 1}.`, v, [u, v]);
+        }
+      } else {
+        stack.pop();
+        record('finish', `Finish vertex ${u} in component ${id + 1}.`, u);
+      }
+    }
+    if (component.length > 1 || (component.length === 1 && selfLoop[component[0]])) {
+      cyclicComponents[cyclicComponents.length] = component.slice();
+      cyclicComponentIds[cyclicComponentIds.length] = id;
+      record('cycle', `Component ${id + 1} contains a directed cycle.`, root);
+    } else record('component-done', `Component ${id + 1} is a single task without a self-loop.`, root);
+  }
+  record('done', `${components.length} strongly connected component(s); ${cyclicComponents.length} cyclic group(s).`);
+  return { components, componentOf, cyclicComponents, cyclicComponentIds, finishOrder: first.finishOrder, events, checks };
+}
+
+/**
+ * Unbalanced BST keyed by tool names. Lookup/insert/delete O(h), worst O(n);
+ * inorder O(n). Node IDs stay stable; deleted slots are null in internal nodes.
+ * snapshot().nodes contains only live records with numeric child/parent IDs.
+ * No balancing claim is made. String comparisons cost O(key length) in general.
+ *
+ * search(key, trace=true) => {found,node,value,path,events}
+ * insert(key,value=null,trace=true) => {inserted,updated,node,path,events}
+ * delete(key,trace=true) => {deleted,node,path,events}
+ * inorder(trace=true) => {keys,values,nodes,events}
+ */
+class ToolBST {
+  constructor() { this.root = -1; this.nodes = []; this.size = 0; }
+  _key(key) {
+    if (typeof key !== 'string' || key.length === 0) throw new TypeError('Tool names must be nonempty strings.');
+  }
+  snapshot() {
+    const nodes = [];
+    for (let i = 0; i < this.nodes.length; i++) if (this.nodes[i] !== null) nodes[nodes.length] = { ...this.nodes[i] };
+    return { root: this.root, nodes, size: this.size };
+  }
+  _event(events, trace, type, message, node = -1, path = []) {
+    if (!trace) return;
+    const tree = this.snapshot();
+    events[events.length] = { algorithm: 'BST', type, message, node, edge: null, path: path.slice(), visited: path.slice(), active: node < 0 ? [] : [node], nodes: tree.nodes, root: tree.root };
+  }
+  search(key, trace = true) {
+    this._key(key);
+    const path = [], events = [];
+    let id = this.root;
+    while (id !== -1) {
+      const node = this.nodes[id];
+      path[path.length] = id;
+      this._event(events, trace, 'compare', `Compare “${key}” with “${node.key}”.`, id, path);
+      if (key === node.key) {
+        this._event(events, trace, 'found', `Tool “${key}” found after ${path.length} comparison(s).`, id, path);
+        return { found: true, node: { ...node }, value: node.value, path, events };
+      }
+      id = key < node.key ? node.left : node.right;
+    }
+    this._event(events, trace, 'missing', `Tool “${key}” is not registered.`, -1, path);
+    return { found: false, node: null, value: undefined, path, events };
+  }
+  insert(key, value = null, trace = true) {
+    this._key(key);
+    const path = [], events = [];
+    let parent = -1, id = this.root;
+    while (id !== -1) {
+      const node = this.nodes[id];
+      path[path.length] = id;
+      this._event(events, trace, 'compare', `Compare “${key}” with “${node.key}” before insertion.`, id, path);
+      if (key === node.key) {
+        node.value = value;
+        this._event(events, trace, 'update', `Replace the handler record for existing tool “${key}”.`, id, path);
+        return { inserted: false, updated: true, node: { ...node }, path, events };
+      }
+      parent = id;
+      id = key < node.key ? node.left : node.right;
+    }
+    id = this.nodes.length;
+    const node = { id, key, value, left: -1, right: -1, parent };
+    this.nodes[id] = node;
+    if (parent === -1) this.root = id;
+    else if (key < this.nodes[parent].key) this.nodes[parent].left = id;
+    else this.nodes[parent].right = id;
+    this.size++;
+    path[path.length] = id;
+    this._event(events, trace, 'insert', `Register tool “${key}” in its BST position.`, id, path);
+    return { inserted: true, updated: false, node: { ...node }, path, events };
+  }
+  _transplant(oldId, nextId) {
+    const old = this.nodes[oldId];
+    if (old.parent === -1) this.root = nextId;
+    else if (this.nodes[old.parent].left === oldId) this.nodes[old.parent].left = nextId;
+    else this.nodes[old.parent].right = nextId;
+    if (nextId !== -1) this.nodes[nextId].parent = old.parent;
+  }
+  delete(key, trace = true) {
+    const result = this.search(key, trace), events = result.events, path = result.path;
+    if (!result.found) return { deleted: false, node: null, path, events };
+    const id = result.node.id, node = this.nodes[id], removed = { ...node };
+    if (node.left === -1) this._transplant(id, node.right);
+    else if (node.right === -1) this._transplant(id, node.left);
+    else {
+      let successor = node.right;
+      while (this.nodes[successor].left !== -1) {
+        path[path.length] = successor;
+        this._event(events, trace, 'successor', 'Find the smallest key in the right subtree.', successor, path);
+        successor = this.nodes[successor].left;
+      }
+      const replacement = this.nodes[successor];
+      if (replacement.parent !== id) {
+        this._transplant(successor, replacement.right);
+        replacement.right = node.right;
+        this.nodes[replacement.right].parent = successor;
+      }
+      this._transplant(id, successor);
+      replacement.left = node.left;
+      this.nodes[replacement.left].parent = successor;
+    }
+    this.nodes[id] = null;
+    this.size--;
+    this._event(events, trace, 'delete', `Remove tool “${key}”; BST order is preserved.`, -1, path);
+    return { deleted: true, node: removed, path, events };
+  }
+  inorder(trace = true) {
+    const stack = new Stack(Math.max(1, this.size));
+    const keys = [], values = [], nodes = [], events = [];
+    let id = this.root;
+    while (id !== -1 || stack.size) {
+      while (id !== -1) { stack.push(id); id = this.nodes[id].left; }
+      id = stack.pop();
+      const node = this.nodes[id];
+      keys[keys.length] = node.key;
+      values[values.length] = node.value;
+      nodes[nodes.length] = { ...node };
+      this._event(events, trace, 'visit', `Inorder visits “${node.key}”.`, id, []);
+      id = node.right;
+    }
+    this._event(events, trace, 'done', `Inorder lists ${keys.length} tool(s) in lexical order.`);
+    return { keys, values, nodes, events };
+  }
+}
+
+return { Queue, Stack, Graph, bfs, dfs, topologicalSort, stronglyConnectedComponents, ToolBST };
+})();
+const AgentScopeProject = (() => {
+'use strict';
+const { Graph, bfs, dfs, stronglyConnectedComponents, topologicalSort, ToolBST } = AgentScopeCore;
+const SAMPLE = Object.freeze({
+  'index.html': '<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><title>Campus Coffee</title><link rel="stylesheet" href="styles.css"></head><body><main class="coffee"><p class="eyebrow">SEJONG STUDENT CLUB</p><h1>Campus Coffee</h1><p>Good coffee. Better company.</p><button>See the menu</button></main></body></html>\n',
+  'theme.css': 'body { margin: 0; font: 17px system-ui; background: #f8e6d2; color: #2d201b; }\n.coffee { max-width: 500px; margin: 4vh auto; padding: 30px 22px; }\n.eyebrow { color: #914322; font-size: 12px; font-weight: 700; letter-spacing: .14em; }\nh1 { font-size: clamp(32px, 7vw, 58px); line-height: .95; margin: .2em 0; }\nbutton { border: 0; border-radius: 10px; padding: 12px 17px; background: #713522; color: white; font: inherit; }\n'
+});
+const PROJECT_GOAL='Find and fix the broken stylesheet link so the page loads its local CSS. Verify the result.';
+function cleanProject(raw){
+  if(!raw||typeof raw!=='object'||Array.isArray(raw))throw Error('Select HTML and CSS files.');
+  const entries=Object.entries(raw);
+  if(!entries.length||entries.length>6)throw Error('Select one to six files.');
+  let bytes=0; const safe=Object.create(null);
+  for(const [name,text] of entries){
+    if(!/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}\.(html|css)$/i.test(name)||typeof text!=='string')throw Error('Only plain HTML and CSS filenames are supported.');
+    bytes+=new TextEncoder().encode(text).length;
+    if(bytes>10000)throw Error('Project must be 10 KB or smaller.');
+    safe[name]=text;
+  }
+  if(!Object.keys(safe).some(n=>/\.html$/i.test(n)))throw Error('Include an HTML file.');
+  return safe;
+}
+function stylesheets(html){
+  return [...html.replace(/<!--[\s\S]*?-->|<script\b[^>]*>[\s\S]*?<\/script\s*>/gi,'').matchAll(/<link\b[^>]*>/gi)].flatMap(([tag])=>{
+    const rel=tag.match(/\srel\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
+    const href=tag.match(/\shref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
+    return rel&&href&&(rel[1]||rel[2]||rel[3]||'').toLowerCase().split(/\s+/).includes('stylesheet')?[{tag, href:href[1]||href[2]||href[3]||''}]:[];
+  });
+}
+const localPath = name => name.replace(/^\.\//,'');
+const TOOL=['inspect','plan','read','edit','check'];
+const labels=['Read files','Edit file','Check result'];
+// JSON deliberately represents a still-undiscovered BFS distance as null.
+// Each frame is independent of live state and frozen before UI callbacks see it.
+function immutableCopy(value){
+  const copy=JSON.parse(JSON.stringify(value));
+  const freeze=node=>{
+    if(node&&typeof node==='object'){
+      for(const key of Object.keys(node))freeze(node[key]);
+      Object.freeze(node);
+    }
+    return node;
+  };
+  return freeze(copy);
+}
+function projectSession(raw,onEvent=()=>{}){
+  // Objects are the upload/download format only. Indexed arrays hold the
+  // working files and membership state on the algorithm/tool execution path.
+  const uploaded=cleanProject(raw), names=Object.keys(uploaded);
+  const files=names.map(name=>uploaded[name]),original=files.slice();
+  const fileIndex=name=>{for(let i=0;i<names.length;i++)if(names[i]===name)return i;return -1;};
+  const entry=fileIndex('index.html')>=0?'index.html':names.find(n=>/\.html$/i.test(n));
+  const entryIndex=fileIndex(entry);
+  const tree=new ToolBST();for(const name of ['inspect','edit','read','check','plan'])tree.insert(name,TOOL.indexOf(name),false);
+  let revision=0, approvedOrder=[],planned=false,checked=null,blocked=false,traceGroup=0;
+  const completed=[false,false,false];
+  const read=new Array(names.length).fill(false);
+  const emit=(kind,title,detail,data={})=>onEvent(Object.freeze({kind,title,detail,data:immutableCopy(data)}));
+  function algorithmTrace(algorithm,tool,result,{purpose,complexity,labels:nodeLabels=[],edges=[],nodeKinds,edgeKinds}={}){
+    const groupId=`${++traceGroup}-${algorithm.toLowerCase()}-${tool}`;
+    const titles={BST:'BST tool lookup',BFS:'BFS project exploration',DFS:'DFS cycle validation',TOPO:'Topological task ordering',SCC:'Strongly connected components'};
+    const events=result.events||[];
+    for(let i=0;i<events.length;i++){
+      const event=events[i];
+      const currentEdges=algorithm==='SCC'&&event.phase==='transpose'?edges.map(([u,v])=>[v,u]):edges;
+      emit('algorithm',titles[algorithm],event.message,{
+        algorithm,tool,groupId,step:i+1,total:events.length,purpose,complexity,
+        labels:nodeLabels,edges:currentEdges,snapshot:event,
+        ...(nodeKinds?{nodeKinds}:{}),...(edgeKinds?{edgeKinds}:{})
+      });
+    }
+  }
+  function inspectGraph(){
+    const nodeLabels=['Uploaded project',...names];
+    const nodeKinds=['workspace',...names.map(()=>'file')],edges=[],edgeKinds=[],missingPaths=[];
+    // The root describes which files the user supplied. It is not an import.
+    for(let i=0;i<names.length;i++){edges.push([0,i+1]);edgeKinds.push('contains');}
+    for(let i=0;i<names.length;i++)if(/\.html$/i.test(names[i]))for(const link of stylesheets(files[i])){
+      const target=localPath(link.href),existing=fileIndex(target);let id;
+      if(existing>=0)id=existing+1;
+      else{
+        let missing=-1;for(let j=0;j<missingPaths.length;j++)if(missingPaths[j]===target){missing=j;break;}
+        if(missing<0){missing=missingPaths.length;missingPaths.push(target);nodeLabels.push(target||'(empty href)');nodeKinds.push('missing');}
+        id=names.length+1+missing;
+      }
+      edges.push([i+1,id]);edgeKinds.push('stylesheet');
+    }
+    return {graph:new Graph(nodeLabels.length,edges),labels:nodeLabels,edges,nodeKinds,edgeKinds};
+  }
+  function act(name,args={}){
+    try{
+      const lookup=tree.search(name,true);
+      algorithmTrace('BST',name,lookup,{
+        purpose:'Resolve the requested tool name to its registered implementation before any action runs.',
+        complexity:'O(h) lookup; O(n) worst case for an unbalanced tree. Trace snapshots add display overhead.'
+      });
+      const path=lookup.events.filter(e=>e.type==='compare').map(e=>e.nodes.find(n=>n.id===e.node)?.key).filter(Boolean);
+      emit('bst','Find the '+name+' tool','The custom binary search tree looks up the registered tool.',{path,found:lookup.found});
+      if(!lookup.found)throw Error('Unknown tool.');
+      // The BST's stored value selects the implementation. Dispatch does not
+      // repeat a separate tool-name lookup after the tree resolves the call.
+      const toolId=lookup.value;
+      if(!Number.isInteger(toolId)||toolId<0||toolId>=TOOL.length)throw Error('Invalid registered tool implementation.');
+      // Replacing an unexecuted plan revokes its approval before validating
+      // even the argument shape; earlier reads cannot authorize a new plan.
+      if(toolId===1&&!revision){planned=false;approvedOrder=[];completed.fill(false);read.fill(false);checked=null;blocked=false;}
+      if(!args||typeof args!=='object'||Array.isArray(args))throw Error('Tool arguments must be a JSON object.');
+      if(toolId===0){
+        const view=inspectGraph(),traversal=bfs(view.graph,0,true);
+        algorithmTrace('BFS',name,traversal,{...view,
+          purpose:'Explore uploaded files and actual stylesheet references. Missing targets are visible graph nodes, never readable files.',
+          complexity:'O(V + E) traversal after graph construction; O(V) auxiliary space. Trace snapshots add display overhead.'
+        });
+        const order=[];for(const id of traversal.order)if(id>0&&id<=names.length)order.push(names[id-1]);
+        const missing=stylesheets(files[entryIndex]).map(x=>x.href).filter(p=>fileIndex(localPath(p))<0);
+        emit('inspect','Explore the uploaded project','BFS starts at the uploaded-project root. Contains edges identify supplied files; stylesheet edges come from the HTML source.',{order,edges:view.edges.map(([a,b])=>[view.labels[a],view.labels[b]]),missing});
+        return {ok:true,files:order,entry,missing};
+      }
+      if(toolId===1){
+        if(revision)throw Error('Cannot replace a plan after editing.');
+        if(!Array.isArray(args.edges)||args.edges.length>6||args.edges.some(e=>!Array.isArray(e)||e.length!==2||e.some(n=>!Number.isInteger(n)||n<0||n>2)))throw Error('Use task IDs 0, 1, 2.');
+        const edges=args.edges, g=new Graph(3,edges),depth=dfs(g,true);
+        algorithmTrace('DFS',name,depth,{labels,edges,
+          purpose:'Check the proposed prerequisite graph for a back edge before allowing an edit.',
+          complexity:'O(V + E) time; O(V) traversal state, plus up to O(E) returned back edges. Trace snapshots add display overhead.'
+        });
+        if(depth.backEdges.length){
+          const components=stronglyConnectedComponents(g,true),groups=components.cyclicComponents;
+          algorithmTrace('SCC',name,components,{labels,edges,
+            purpose:'Identify the exact mutually dependent tasks inside the detected cycle.',
+            complexity:'O(V + E) time and space, including the transposed graph. Trace snapshots add display overhead.'
+          });
+          blocked=true;
+          emit('blocked','Circular plan blocked','DFS and strongly connected components identify the tasks in the loop.',{groups:groups.map(g=>g.map(i=>labels[i])),edges:edges.map(([a,b])=>[labels[a],labels[b]])});
+          return {ok:false,error:'Circular dependency',groups};
+        }
+        if(!edges.some(e=>e[0]===0&&e[1]===1)||!edges.some(e=>e[0]===1&&e[1]===2))throw Error('Plan must require Read → Edit → Check.');
+        const order=topologicalSort(g,true);
+        algorithmTrace('TOPO',name,order,{labels,edges,
+          purpose:'Use indegrees and the custom FIFO queue to derive an order that satisfies every prerequisite.',
+          complexity:'O(V + E) time; O(V) auxiliary space. Trace snapshots add display overhead.'
+        });
+        if(order.cyclic||order.order.length!==labels.length)throw Error('The plan has no complete topological order.');
+        approvedOrder=order.order.slice();planned=true;
+        emit('plan','Approve the plan','Topological sort orders prerequisites before the next action.',{order:order.order.map(i=>labels[i]),edges:edges.map(([a,b])=>[labels[a],labels[b]])});
+        return {ok:true,order:order.order.map(i=>labels[i])};
+      }
+      if(!planned)throw Error('Validate a plan first.');
+      // Read/Edit/Check are task IDs 0/1/2. Reuse the order returned by Kahn's
+      // algorithm to enforce completion of the preceding approved tasks.
+      const taskId=toolId-2;let position=-1;
+      for(let i=0;i<approvedOrder.length;i++)if(approvedOrder[i]===taskId){position=i;break;}
+      if(position<0)throw Error('This action is absent from the approved task order.');
+      for(let i=0;i<position;i++)if(!completed[approvedOrder[i]])throw Error('Complete earlier tasks in the approved order before this action.');
+      if(toolId===2){
+        const id=fileIndex(args.file);
+        if(id<0)throw Error('File is not in this project.');
+        read[id]=true;completed[0]=true;
+        emit('read','Read '+args.file,'The tool opened the actual uploaded file.',{file:args.file,content:files[id]});
+        return {ok:true,file:args.file,content:files[id]};
+      }
+      if(toolId===3){
+        const id=fileIndex(args.file);
+        if(id<0||!read[id])throw Error('Read that file before editing it.');
+        if(typeof args.content!=='string'||args.content===files[id]||revision>=2)throw Error('Return a changed file; at most two edits per run.');
+        let bytes=0;for(let i=0;i<files.length;i++)bytes+=new TextEncoder().encode(i===id?args.content:files[i]).length;
+        if(bytes>10000)throw Error('Project must be 10 KB or smaller.');
+        const before=files[id]; files[id]=args.content;revision++;
+        completed[1]=true;completed[2]=false;
+        emit('edit','Changed '+args.file,'The working copy was updated. Original files were not overwritten.',{file:args.file,before,after:args.content,revision});
+        return {ok:true,revision};
+      }
+      if(!revision||!completed[1])throw Error('No edit to verify.');
+      const checks=names.filter(n=>/\.html$/i.test(n)).flatMap(file=>stylesheets(files[fileIndex(file)]).map(link=>({file,link:link.href,passed:/\.css$/i.test(link.href)&&fileIndex(localPath(link.href))>=0})));
+      const hasEntry=checks.some(c=>c.file===entry);
+      checked={passed:hasEntry&&checks.every(c=>c.passed),checks,revision};
+      completed[2]=checked.passed;
+      emit('check',checked.passed?'Local stylesheet links resolve':'Some stylesheet links are missing','This check verifies local stylesheet references, not every possible requirement in the prompt.',checked);
+      return {ok:true,...checked};
+    }catch(e){emit('rejected','Action rejected',e.message);return {ok:false,error:e.message};}
+  }
+  function finish(){
+    const verified=Boolean(checked?.passed&&checked.revision===revision);
+    const changes=[];for(let i=0;i<names.length;i++)if(original[i]!==files[i])changes.push({file:names[i],content:files[i]});
+    const data={verified,changes,revision,status:verified?'verified':blocked?'blocked':'incomplete'};
+    emit('done',verified?'Edit applied and checked':blocked?'Circular workflow stopped before editing':'Run ended without passing checks','Review the preview and download changed files if you want to keep them.',data);
+    return data;
+  }
+  return {act,finish,entry};
+}
+function createLocalProjectAgent(raw,emit=()=>{},options={}){
+  const s=projectSession(raw,emit);
+  let found, source, css, planned=false, readCSS=false, edited=false, checked=false, finished=false;
+  const decision=(title,detail,data={})=>emit(Object.freeze({kind:'decision',title,detail,data:immutableCopy({provider:'local',...data})}));
+  return {step(){
+    if(finished)return true;
+    if(!found){found=s.act('inspect');return false;}
+    if(!planned){
+      const cyclic=options?.scenario==='cycle',edges=cyclic?[[0,1],[1,2],[2,0]]:[[0,1],[1,2]];
+      decision(cyclic?'Propose a circular plan':'Propose Read → Edit → Check',cyclic?'The local demonstration submits an actual cyclic prerequisite graph. DFS must reject it before any edit.':'The local control rule proposes task dependencies. The harness validates and orders this graph.',{tool:'plan',edges});
+      planned=s.act('plan',{edges}).ok;
+      if(!planned){s.finish();finished=true;return true;}
+      return false;
+    }
+    if(!source){source=s.act('read',{file:found.entry});return false;}
+    if(!readCSS){
+      const candidates=found.files.filter(n=>/\.css$/i.test(n));
+      const eligible=found.missing.length===1&&candidates.length===1;
+      decision(eligible?'One unambiguous replacement is available':'Local repair needs an unambiguous target',`The local replacement rule requires exactly one missing stylesheet link and one uploaded CSS file. Observed ${found.missing.length} missing link(s) and ${candidates.length} CSS file(s). Graph traversal supplies file information; it does not choose the patch.`,{eligible,missing:found.missing,candidates});
+      if(!eligible){s.finish();finished=true;return true;}
+      css=candidates[0];s.act('read',{file:css});readCSS=true;return false;
+    }
+    if(!edited){
+      const target=stylesheets(source.content).find(l=>l.href===found.missing[0]);
+      if(!target){decision('Stop without editing','The previously observed missing link is not present in the opened HTML source.',{eligible:false});s.finish();finished=true;return true;}
+      const tag=target.tag.replace(/(\shref\s*=\s*)(?:"[^"]*"|'[^']*'|[^\s>]+)/i,(_,p)=>p+'"'+css+'"');
+      decision('Replace the exact stylesheet reference','The local rule changes the missing href in the opened HTML to the sole uploaded CSS filename. Other source text is preserved.',{tool:'edit',file:found.entry,from:target.href,to:css});
+      edited=s.act('edit',{file:found.entry,content:source.content.replace(target.tag,()=>tag)}).ok;
+      if(!edited){s.finish();finished=true;return true;}return false;
+    }
+    if(!checked){s.act('check');checked=true;return false;}
+    s.finish();finished=true;return true;
+  }};
+}
+
+return { SAMPLE, PROJECT_GOAL, cleanProject, stylesheets, localPath, projectSession, createLocalProjectAgent };
+})();
+const AgentScopeTrace = (() => {
+'use strict';
+// Presentation only: every displayed value comes from the selected core frame.
+// This module never advances the agent or changes an uploaded/working file.
+const $=id=>document.getElementById(id);
+const esc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+const list=value=>Array.isArray(value)?value:[];
+const has=(values,value)=>list(values).includes(value);
+const distance=value=>value===null||value===Infinity?'∞':String(value??'—');
+let renderId=0;
+
+function nameOf(data,id){
+  if(data.algorithm==='BST')return list(data.snapshot.nodes).find(node=>node.id===id)?.key??`node ${id}`;
+  return data.labels?.[id]??`vertex ${id}`;
+}
+function shorten(value,max=23){const text=String(value);return text.length>max?text.slice(0,max-1)+'…':text;}
+function tokens(values,data,kind=''){
+  if(!Array.isArray(values))return '<span class="state-empty">Not recorded in this frame</span>';
+  const items=list(values);
+  if(!items.length)return '<span class="state-empty">Empty</span>';
+  return items.map((id,index)=>{
+    const marker=kind==='queue'?(index===0?'front':'')+(index===items.length-1?(items.length===1?' · back':'back'):''):kind==='stack'?(index===0?'bottom':'')+(index===items.length-1?(items.length===1?' · top':'top'):''):'';
+    const state=kind==='queue'&&index===0?'head':kind==='stack'&&index===items.length-1?'top':kind==='order'?'good':'';
+    return `<span class="state-token ${state}" title="${esc(nameOf(data,id))}">${esc(nameOf(data,id))}${marker?` <small>· ${esc(marker)}</small>`:''}</span>`;
+  }).join('');
+}
+function card(title,contents,small='',wide=false){return `<section class="state-card${wide?' wide':''}"><h4>${esc(title)}${small?`<span>${esc(small)}</span>`:''}</h4>${contents}</section>`;}
+function valueCard(title,values,data,kind,small=''){return card(title,`<div class="state-values">${tokens(values,data,kind)}</div>`,small);}
+function table(headers,rows){return `<table class="state-table"><thead><tr>${headers.map(text=>`<th scope="col">${esc(text)}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>`<tr>${row.map(text=>`<td>${esc(text)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;}
+
+function renderState(data){
+  const s=data.snapshot,algorithm=data.algorithm;
+  if(algorithm==='BST'){
+    const current=list(s.nodes).find(node=>node.id===s.node);
+    const outcome=s.type==='found'?`Resolved handler ${current?.value??'—'}`:s.type==='missing'?'No matching tool':current?`Compare with ${current.key}`:'Begin lookup';
+    return valueCard('Lookup path',s.path,data,'order',`${list(s.path).length} comparison(s)`)+card('Lookup result',`<div class="state-values"><span class="state-token${s.type==='found'?' good':s.type==='missing'?' cycle':''}">${esc(outcome)}</span></div>`,`Requested: ${data.tool}`);
+  }
+  if(algorithm==='BFS'){
+    const rows=data.labels.map((label,id)=>[`${id} · ${label}`,distance(s.distances?.[id]),s.parents?.[id]>=0?nameOf(data,s.parents[id]):'—']);
+    return valueCard('FIFO queue',s.queue,data,'queue','front → back')+valueCard('Visited order',s.visited,data,'order','dequeued vertices')+card('Distance and parent',table(['Vertex','Distance','Parent'],rows),'null = undiscovered (∞)',true);
+  }
+  if(algorithm==='DFS'||algorithm==='SCC'&&s.phase==='finish-order'){
+    if(!Array.isArray(s.colors))return card('SCC first pass','<p class="state-empty">Await the first DFS snapshot. This pass marker does not record colors, timestamps or a stack.</p>','state not recorded',true);
+    const colors=['white','gray','black'];
+    const rows=data.labels.map((label,id)=>[label,colors[s.colors[id]]??'—',s.discovery?.[id]||'—',s.finish?.[id]||'—']);
+    return valueCard('DFS stack',s.stack,data,'stack','bottom → top')+valueCard('Discovered order',s.visited,data,'order',algorithm==='SCC'?'SCC · first pass':'white → gray → black')+card('DFS timestamps',table(['Task','Color','Discover','Finish'],rows),'— = not assigned',true);
+  }
+  if(algorithm==='TOPO'){
+    const rows=data.labels.map((label,id)=>[label,s.indegree?.[id]??'—',has(s.order,id)?'scheduled':has(s.queue,id)?'ready':'waiting']);
+    return valueCard('Ready queue',s.queue,data,'queue','front → back')+valueCard('Computed order',s.order,data,'order','scheduling only')+card('Remaining prerequisites',table(['Task','In-degree','State'],rows),'0 may enter the ready queue',true);
+  }
+  if(algorithm==='SCC'){
+    const components=list(s.components);
+    const groups=components.length?components.map((group,index)=>`<div class="component-group"><strong>C${index+1}</strong>${tokens(group,data,'order')}</div>`).join(''):'<span class="state-empty">No component assigned yet</span>';
+    return valueCard('Second-pass stack',s.stack,data,'stack','bottom → top')+card('Kosaraju pass','<div class="state-values"><span class="state-token">2 · reversed graph</span></div>','decreasing first-pass finish time')+card('Components discovered',groups,`${components.length} group(s)`,true);
+  }
+  return '';
+}
+
+function bstLayout(data){
+  const nodes=list(data.snapshot.nodes),placed=[];let rank=0,maxDepth=0;
+  const find=id=>nodes.find(node=>node.id===id);
+  function visit(id,depth){
+    if(id<0||depth>nodes.length)return;
+    const node=find(id);if(!node)return;
+    visit(node.left,depth+1);
+    placed.push({id:node.id,label:node.key,kind:'tool',x:nodes.length===1?350:90+rank*520/Math.max(1,nodes.length-1),y:45+depth*87,w:132,h:48,node});
+    rank++;maxDepth=Math.max(maxDepth,depth);visit(node.right,depth+1);
+  }
+  visit(data.snapshot.root,0);
+  const edges=[];for(const node of nodes)for(const child of [node.left,node.right])if(child>=0)edges.push([node.id,child]);
+  return {nodes:placed,edges,edgeKinds:[],height:Math.max(280,90+maxDepth*87)};
+}
+function graphLayout(data){
+  const labels=list(data.labels),kinds=list(data.nodeKinds),nodes=[];
+  if(kinds[0]==='workspace'){
+    const fileIds=[],missingIds=[];
+    for(let id=0;id<labels.length;id++)if(kinds[id]==='file')fileIds.push(id);else if(kinds[id]==='missing')missingIds.push(id);
+    const height=Math.max(280,Math.max(fileIds.length,missingIds.length)*69+45);
+    nodes.push({id:0,label:labels[0],kind:'workspace',x:105,y:height/2,w:174,h:58});
+    for(const [ids,x] of [[fileIds,350],[missingIds,595]])for(let i=0;i<ids.length;i++){
+      const id=ids[i];nodes.push({id,label:labels[id],kind:kinds[id],x,y:38+(height-76)*(i+1)/(ids.length+1),w:176,h:52});
+    }
+    return {nodes,edges:list(data.edges),edgeKinds:list(data.edgeKinds),height};
+  }
+  const positions=labels.length===3?[[150,76],[550,76],[350,205]]:labels.map((_,i)=>[95+i*510/Math.max(1,labels.length-1),135]);
+  for(let id=0;id<labels.length;id++)nodes.push({id,label:labels[id],kind:'task',x:positions[id][0],y:positions[id][1],w:184,h:54});
+  return {nodes,edges:list(data.edges),edgeKinds:list(data.edgeKinds),height:280};
+}
+function componentFor(s,id){return Number.isInteger(s.componentOf?.[id])?s.componentOf[id]:-1;}
+function cyclicComponent(data,id){
+  const s=data.snapshot,component=componentFor(s,id),group=list(s.components)[component];
+  if(!group||!['cycle','done'].includes(s.type))return false;
+  if(s.type==='cycle'&&component!==componentFor(s,s.node))return false;
+  return group.length>1||list(data.edges).some(([u,v])=>u===id&&v===id);
+}
+function nodeClass(data,node){
+  const s=data.snapshot,classes=['graph-node'];
+  const visited=s.colors?s.colors[node.id]===2:has(s.visited,node.id);
+  if(visited)classes.push('visited');
+  if(has(s.queue,node.id)||has(s.stack,node.id))classes.push('queued');
+  const component=componentFor(s,node.id);
+  if(data.algorithm==='SCC'&&component>=0)classes.push(`component-${component%3}`);
+  if(cyclicComponent(data,node.id))classes.push('cycle');
+  if(node.kind==='missing')classes.push('missing');
+  if(node.id===s.node)classes.push('current');
+  return classes.join(' ');
+}
+function nodeMeta(data,node){
+  const s=data.snapshot;
+  if(data.algorithm==='BST')return `${node.id===s.root?'root · ':''}handler ${node.node.value}`;
+  if(data.algorithm==='BFS')return `${node.kind==='workspace'?'virtual root':node.kind==='missing'?'missing target':'uploaded file'} · d ${distance(s.distances?.[node.id])}`;
+  if(data.algorithm==='TOPO')return `in-degree ${s.indegree?.[node.id]??'—'}${has(s.order,node.id)?' · scheduled':''}`;
+  if(data.algorithm==='SCC'&&s.phase==='transpose')return componentFor(s,node.id)<0?'unassigned':`component ${componentFor(s,node.id)+1}`;
+  if(!Array.isArray(s.colors))return 'state not recorded';
+  return `${['white','gray','black'][s.colors[node.id]]??'—'} · d${s.discovery?.[node.id]||'—'} / f${s.finish?.[node.id]||'—'}`;
+}
+function edgePath(from,to,reciprocal){
+  if(from.id===to.id){const x=from.x+from.w/2-12,y=from.y-from.h/2;return `M ${x} ${y+9} C ${x+62} ${y-60}, ${x-45} ${y-60}, ${x-34} ${y}`;}
+  const dx=to.x-from.x,dy=to.y-from.y,length=Math.hypot(dx,dy)||1;
+  const startScale=Math.min(dx?(from.w/2+4)/Math.abs(dx):Infinity,dy?(from.h/2+4)/Math.abs(dy):Infinity);
+  const endScale=Math.min(dx?(to.w/2+8)/Math.abs(dx):Infinity,dy?(to.h/2+8)/Math.abs(dy):Infinity);
+  const x1=from.x+dx*startScale,y1=from.y+dy*startScale,x2=to.x-dx*endScale,y2=to.y-dy*endScale;
+  if(reciprocal)return `M ${x1} ${y1} Q ${(x1+x2)/2-dy/length*25} ${(y1+y2)/2+dx/length*25} ${x2} ${y2}`;
+  if(Math.abs(dx)<5)return `M ${from.x+from.w/2} ${from.y} C ${from.x+from.w/2+58} ${from.y}, ${to.x+to.w/2+58} ${to.y}, ${to.x+to.w/2+5} ${to.y}`;
+  return `M ${x1} ${y1} L ${x2} ${y2}`;
+}
+function renderGraph(data){
+  const layout=data.algorithm==='BST'?bstLayout(data):graphLayout(data),s=data.snapshot;
+  const marker=`trace-arrow-${++renderId}`;
+  const definitions=[['normal','#6c8da4'],['active','#f4c17d'],['back','#ffa59c']].map(([type,color])=>`<marker id="${marker}-${type}" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L8,4 L0,8 Z" fill="${color}"/></marker>`).join('');
+  const edges=layout.edges.map(([u,v],index)=>{
+    const from=layout.nodes.find(node=>node.id===u),to=layout.nodes.find(node=>node.id===v);if(!from||!to)return '';
+    const current=s.edge?.[0]===u&&s.edge?.[1]===v;
+    const path=data.algorithm==='BST'&&list(s.path).some((id,i)=>i>0&&id===v&&s.path[i-1]===u);
+    const back=current&&s.type==='back-edge',active=current||path,kind=layout.edgeKinds[index];
+    const reciprocal=layout.edges.some(([a,b])=>a===v&&b===u);
+    return `<path class="graph-edge${kind==='contains'?' contains':''}${active?' active':''}${back?' back':''}" d="${edgePath(from,to,reciprocal)}" marker-end="url(#${marker}-${back?'back':active?'active':'normal'})"><title>${esc(from.label)} → ${esc(to.label)}${kind?' · '+esc(kind):''}</title></path>`;
+  }).join('');
+  const nodes=layout.nodes.map(node=>`<g class="${nodeClass(data,node)}" transform="translate(${node.x},${node.y})"><title>${esc(node.label)} · ${esc(nodeMeta(data,node))}</title><rect x="${-node.w/2}" y="${-node.h/2}" width="${node.w}" height="${node.h}" rx="${node.kind==='workspace'?19:8}"${node.kind==='workspace'?' stroke-dasharray="2 3"':''}${node.id===s.node?' style="stroke:#f4c17d;stroke-width:2.4"':''}/><text class="node-name" style="font-size:16px" text-anchor="middle" y="-3">${esc(shorten(node.label,node.kind==='tool'?13:17))}</text><text class="node-meta" style="font-size:12px" text-anchor="middle" y="15">${esc(nodeMeta(data,node))}</text></g>`).join('');
+  const caption=`${layout.nodes.length} vertices · ${layout.edges.length} directed edges${data.algorithm==='SCC'&&s.phase==='transpose'?' · reversed graph':''}`;
+  return `<svg viewBox="0 0 700 ${layout.height}" role="img" aria-label="${esc(data.algorithm+' graph snapshot: '+caption)}"><defs>${definitions}</defs>${edges}${nodes}<text class="graph-caption" x="18" y="${layout.height-12}">${esc(caption)}</text></svg>`;
+}
+
+function operation(data){
+  const s=data.snapshot,node=nameOf(data,s.node),edge=s.edge,from=edge?nameOf(data,edge[0]):'',to=edge?nameOf(data,edge[1]):'';
+  if(data.algorithm==='BST'){
+    if(s.type==='found')return `The name “${data.tool}” matches “${node}”. Return this node’s stored handler index to dispatch the tool.`;
+    if(s.type==='missing')return `The lookup reached an empty child without finding “${data.tool}”. The harness rejects the request.`;
+    if(data.tool===node)return `“${data.tool}” = “${node}”: the names match. The next recorded event returns this node’s handler index.`;
+    return `“${data.tool}” ${data.tool<node?'<':'>'} “${node}” in lexicographic order, so the lookup follows the ${data.tool<node?'left':'right'} child next. The highlighted path contains only comparisons already recorded.`;
+  }
+  if(data.algorithm==='BFS'){
+    if(s.type==='enqueue')return edge?`Discover “${node}” through “${from}”, assign distance ${distance(s.distances?.[s.node])}, and add it to the back of the queue.`:`Discover “${node}” at distance 0 and place it in the FIFO queue.`;
+    if(s.type==='visit')return `Remove “${node}” from the front of the queue. Its outgoing graph edges are inspected next.`;
+    if(s.type==='skip')return `“${to}” was already discovered. Inspecting ${from} → ${to} does not add a duplicate queue entry.`;
+    return `The queue is empty. BFS visited ${list(s.visited).length} of ${data.labels.length} vertices. Ghost targets remain graph metadata; only uploaded files can be read.`;
+  }
+  if(data.algorithm==='TOPO'){
+    if(s.type==='ready')return 'Count incoming prerequisites. Put every task with in-degree 0 into the ready queue.';
+    if(s.type==='schedule')return `Remove “${node}” from the ready queue and append it to the computed task order. This step schedules a task; it does not execute its file tool.`;
+    if(s.type==='unlock')return `Remove the dependency ${from} → ${to}. “${to}” now has in-degree 0, so it joins the ready queue.`;
+    if(s.type==='decrement')return `Remove the dependency ${from} → ${to}. “${to}” still has ${s.indegree?.[edge?.[1]]??'unresolved'} prerequisite(s).`;
+    if(s.type==='blocked')return 'The ready queue is empty while some tasks remain unscheduled. A complete prerequisite order does not exist.';
+    return `A valid order of ${list(s.order).length} tasks has been computed. The harness retains this order to gate subsequent file actions.`;
+  }
+  if(data.algorithm==='SCC'&&s.phase==='transpose'){
+    if(s.type==='transpose')return 'Reverse every edge. The displayed arrows now show the transposed graph; the second pass starts in decreasing first-pass finish time.';
+    if(s.type==='component-start')return `Start component ${componentFor(s,s.node)+1} at “${node}” and push it onto the second-pass stack.`;
+    if(s.type==='component-add')return `Follow the reversed edge ${from} → ${to}. Assign “${node}” to component ${componentFor(s,s.node)+1}.`;
+    if(s.type==='finish')return `Finish “${node}” in the current component and pop its stack frame.`;
+    if(s.type==='cycle')return `Component ${componentFor(s,s.node)+1} contains a directed cycle. These mutually dependent tasks block the proposed plan.`;
+    if(s.type==='component-done')return `Component ${componentFor(s,s.node)+1} is a single task without a self-loop.`;
+    return `The second pass has grouped the tasks into ${list(s.components).length} strongly connected component(s).`;
+  }
+  const prefix=data.algorithm==='SCC'?'SCC pass 1: ':'';
+  if(s.type==='start'||s.type==='pass')return prefix+'Begin a DFS forest. White tasks are unvisited, gray tasks are on the active stack, and black tasks have finished.';
+  if(s.type==='discover')return prefix+(edge?`Follow ${from} → ${to}; color “${node}” gray, record its discovery time, and push it onto the stack.`:`Start at “${node}”; color it gray, record its discovery time, and push it onto the stack.`);
+  if(s.type==='back-edge')return prefix+`The edge ${from} → ${to} reaches a gray ancestor. This back edge proves a directed cycle in the proposed plan.`;
+  if(s.type==='finish')return prefix+`All outgoing edges of “${node}” have been inspected. Color it black, record finish time ${s.finish?.[s.node]??'—'}, and pop its frame.`;
+  if(s.type==='skip')return prefix+`“${to}” is already black (finished). Continue the current DFS frame without revisiting it.`;
+  return prefix+(s.message||'The depth-first traversal is complete.');
+}
+
+function pseudocode(data){
+  const s=data.snapshot;let lines,selected;
+  if(data.algorithm==='BST'){
+    lines=['node ← root','compare requested name with node.key','if equal: return node.handler','otherwise follow left or right child','if no node: reject unknown tool'];
+    selected=s.type==='found'?2:s.type==='missing'?4:1;
+  }else if(data.algorithm==='BFS'){
+    lines=['discover source; enqueue(source)','u ← dequeue front; visit u','for each outgoing neighbor v','if unseen: set parent and distance','enqueue v at back; otherwise skip','stop when queue is empty'];
+    selected=s.type==='visit'?1:s.type==='enqueue'?(s.edge?4:0):s.type==='skip'?4:5;
+  }else if(data.algorithm==='TOPO'){
+    lines=['count indegrees; enqueue all zeros','u ← dequeue; append u to order','for every edge u → v: indegree[v]--','if indegree[v] = 0: enqueue(v)','accept only a complete task order'];
+    selected=s.type==='ready'?0:s.type==='schedule'?1:s.type==='unlock'?3:s.type==='decrement'?2:4;
+  }else if(data.algorithm==='SCC'){
+    lines=['DFS original graph; record finish times','transpose: reverse every edge','take next unassigned task by finish time','DFS transposed graph; assign a component','classify multi-node groups / self-loops'];
+    selected=s.phase==='finish-order'?0:s.type==='transpose'?1:s.type==='component-start'?2:['cycle','component-done','done'].includes(s.type)?4:3;
+  }else{
+    lines=['start each unvisited DFS tree','gray; record discovery; push frame','inspect next outgoing edge','gray neighbor: record a back edge','when finished: black; timestamp; pop','finish after every component is visited'];
+    selected=s.type==='start'?0:s.type==='discover'?1:s.type==='back-edge'?3:s.type==='finish'?4:s.type==='skip'?2:5;
+  }
+  return lines.map((line,index)=>`<li${index===selected?' class="current" aria-current="step"':''}>${esc(line)}</li>`).join('');
+}
+
+function legend(data){
+  let html='<span class="legend-item"><i class="legend-dot current"></i>Current operation</span><span class="legend-item"><i class="legend-dot queued"></i>Queued / on stack</span><span class="legend-item"><i class="legend-dot done"></i>Visited / finished</span>';
+  if(data.algorithm==='BFS')html+='<span class="legend-item"><i class="legend-dot missing"></i>Missing target</span><span class="legend-item"><i class="legend-line dashed"></i>Contains</span><span class="legend-item"><i class="legend-line"></i>Stylesheet reference</span><span class="legend-note">Rounded virtual root = uploaded inventory. Dashed target = absent file, never readable.</span>';
+  else if(data.algorithm==='SCC')html+='<span class="legend-note">Component colors show assigned groups. Red marks a diagnosed cycle; pass 2 uses reversed arrows.</span>';
+  else if(data.algorithm==='DFS')html+='<span class="legend-note">Gray = active stack; black = finished. A highlighted red back edge proves a cycle.</span>';
+  else if(data.algorithm==='BST')html+='<span class="legend-note">Highlighted edges follow the recorded comparison path. Node labels are registered tool names.</span>';
+  return html;
+}
+
+function renderAlgorithm(frame,currentEvent){
+  if(!frame||frame.kind!=='algorithm'||!frame.data?.snapshot){
+    $('algorithmTitle').textContent='Ready to open the hood';$('algorithmBadge').textContent='WAITING';
+    $('graph').innerHTML='<div class="graph-empty"><span class="empty-mark" aria-hidden="true">◈</span><strong>The next tool begins with a BST lookup.</strong><p>Run or Step to inspect an actual execution snapshot.</p></div>';
+    $('graphLegend').replaceChildren();$('state').replaceChildren();$('snapshotPosition').textContent='';
+    $('operationExplanation').textContent='Choose an event to see the operation and its real data structure state.';
+    $('pseudocode').replaceChildren();$('purpose').textContent='The visualizer reads recorded events; it does not invent intermediate states.';$('frameNote').textContent='';return;
+  }
+  const data=frame.data;
+  $('algorithmTitle').textContent=frame.title||data.algorithm;$('algorithmBadge').textContent=data.algorithm==='TOPO'?'TOPOLOGICAL':data.algorithm;
+  $('graph').innerHTML=renderGraph(data);$('graphLegend').innerHTML=legend(data);$('state').innerHTML=renderState(data);
+  $('snapshotPosition').textContent=`${data.step} / ${data.total}`;
+  $('operationExplanation').textContent=operation(data);$('pseudocode').innerHTML=pseudocode(data);
+  $('purpose').textContent=`${data.purpose} ${data.complexity}`;
+  $('frameNote').textContent=currentEvent?.kind==='algorithm'?'Snapshot captured by the executing algorithm.':`Holding the last recorded ${data.algorithm} snapshot while the selected ${currentEvent?.kind||'event'} is shown above. No algorithm step is added.`;
+}
+
+return { renderAlgorithm };
+})();
+const AgentScopeBenchmark = (() => {
+'use strict';
+const {Graph, bfs} = AgentScopeCore;
+
+/**
+ * Tiny empirical check of the same from-scratch BFS used by the workbench.
+ * Build a directed chain outside the timed region, then traverse it repeatedly.
+ * Tracing is disabled: copying UI snapshots is not part of the O(V + E) bound.
+ * Timing is an average per traversal, not a proof of asymptotic complexity.
+ */
+function measureBFS() {
+  const sizes = [32, 64, 128, 256, 512];
+  const repetitions = 160;
+  const rows = [];
+  for (const vertices of sizes) {
+    const edges = [];
+    for (let i = 1; i < vertices; i++) edges[edges.length] = [i - 1, i];
+    const graph = new Graph(vertices, edges);
+    for (let warmup = 0; warmup < 16; warmup++) bfs(graph, 0, false);
+    let result;
+    const started = performance.now();
+    for (let repetition = 0; repetition < repetitions; repetition++) result = bfs(graph, 0, false);
+    const elapsed = performance.now() - started;
+    rows[rows.length] = {
+      vertices,
+      edges: edges.length,
+      edgeChecks: result.checks,
+      visited: result.order.length,
+      microseconds: elapsed * 1000 / repetitions,
+      repetitions,
+    };
+  }
+  return rows;
+}
+
+return { measureBFS };
+})();
+const AgentScopeProjectUI = (() => {
+'use strict';
+const {SAMPLE,PROJECT_GOAL,cleanProject,stylesheets,localPath,createLocalProjectAgent} = AgentScopeProject;
+const {renderAlgorithm} = AgentScopeTrace;
+const {measureBFS} = AgentScopeBenchmark;
+
+const $=id=>document.getElementById(id);
+const esc=value=>String(value??'').replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[c]));
+const offline=Boolean(globalThis.AGENTSCOPE_OFFLINE);
+const entry=files=>files['index.html']!==undefined?'index.html':Object.keys(files).find(f=>/\.html$/i.test(f));
+let original=cleanProject(SAMPLE),working={...original},events=[],cursor=-1,generation=0;
+let local=null,controller=null,timer=null,playing=false,started=false,sourceDone=false,stopped=false,liveStreaming=false;
+let runMode='local',replayLimit=null,liveConfigured=false,statusOverride='',selectedRead='',selectedDiff='',afterDocument='';
+let visibleReads=[],visibleChanges=[],latestCheck=null,visibleRevision=0;
+
+// This allowlist is a UI-only sanitizer, not a core data structure implementation.
+const allowed=new Set(['main','div','section','article','header','footer','nav','aside','h1','h2','h3','h4','p','span','strong','em','small','b','i','ul','ol','li','button','br','hr','blockquote','pre','code','table','thead','tbody','tr','th','td','figure','figcaption','a','label']);
+const drop=new Set(['script','style','link','meta','iframe','embed','object','svg','math','img','video','audio','source','form','template','base']);
+function sanitizedBody(source){
+  const template=document.createElement('template');
+  template.innerHTML=source.match(/<body\b[^>]*>([\s\S]*?)<\/body\s*>/i)?.[1]??source;
+  function sanitize(node){
+    if(node.nodeType===3)return esc(node.textContent);
+    if(node.nodeType!==1||drop.has(node.localName))return '';
+    const tag=node.localName==='a'?'span':node.localName;
+    const children=[...node.childNodes].map(sanitize).join('');
+    if(!allowed.has(tag))return children;
+    const attrs=['class','id'].map(name=>node.hasAttribute(name)?' '+name+'="'+esc(node.getAttribute(name))+'"':'').join('');
+    return '<'+tag+attrs+'>'+(['br','hr'].includes(tag)?'':children+'</'+tag+'>');
+  }
+  return [...template.content.childNodes].map(sanitize).join('');
+}
+function preview(files){
+  const html=files[entry(files)]||'';
+  const css=stylesheets(html).map(({href})=>/\.css$/i.test(href)&&Object.hasOwn(files,localPath(href))?files[localPath(href)]:'').join('\n').replace(/<\/style/gi,'<\\/style');
+  return '<!doctype html><html><head><meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; form-action \'none\'; base-uri \'none\'"><style>'+css+'</style></head><body>'+sanitizedBody(html)+'</body></html>';
+}
+
+function cancelSource(){
+  generation++;
+  clearTimeout(timer);timer=null;playing=false;replayLimit=null;
+  controller?.abort();controller=null;local=null;liveStreaming=false;
+}
+function resetRecording(){
+  cancelSource();events=[];cursor=-1;started=false;sourceDone=false;stopped=false;
+  statusOverride='';selectedRead='';selectedDiff='';runMode=$('mode').value;
+}
+function loadProject(raw,preset='custom'){
+  const safe=cleanProject(raw);
+  resetRecording();original=safe;working={...original};afterDocument='';
+  $('scenario').value=preset;
+  $('before').srcdoc=preview(original);
+  $('projectFiles').innerHTML=Object.keys(original).map(name=>'<span>'+esc(name)+'</span>').join('');
+  const notes={repair:'One missing link. One uploaded CSS file. A minimal, visible repair.',cycle:'Deliberate plan fault: Check → Read closes a loop. The real validator must stop the edit.',missing:'The CSS file is absent. The local agent must explain why it cannot choose a replacement.',custom:'Your uploaded files · at most 6 HTML/CSS files, 10 KB total.'};
+  $('scenarioNote').textContent=notes[preset]||notes.custom;
+  render();
+}
+function loadPreset(){
+  const preset=$('scenario').value==='custom'?'repair':$('scenario').value;
+  $('mode').value='local';$('upload').value='';$('goal').value=PROJECT_GOAL;
+  syncMode();loadProject(preset==='missing'?{'index.html':SAMPLE['index.html']}:SAMPLE,preset);
+}
+function syncMode(){
+  const live=$('mode').value==='live';
+  $('tokenLabel').hidden=!live;$('goal').readOnly=!live;
+  $('modeBadge').textContent=live?'LIVE OPENAI':'LOCAL RULES';
+  $('modeBadge').classList.toggle('live',live);
+}
+
+function statusText(){
+  if(statusOverride)return statusOverride;
+  if(stopped)return 'Stopped. Recorded events remain available; no further local tools will run.';
+  if(!started)return 'Ready. Run the agent, or press Step to start paused.';
+  if(cursor===events.length-1&&sourceDone)return 'Recording complete. Replay, jump to an algorithm, or download the visible change.';
+  if(runMode==='live')return playing?'Live trace playing. The server can produce events ahead of the display.':'Trace paused. The live server may still be running; Stop aborts the request.';
+  return playing?'Local rules running. The next tool waits for the current batch of snapshots.':'Paused. Step through this batch; the next local tool waits until its end.';
+}
+function controls(){
+  const atEnd=cursor>=events.length-1;
+  $('back').disabled=cursor<0;
+  $('step').disabled=started&&sourceDone&&atEnd;
+  $('play').disabled=started&&sourceDone&&atEnd;
+  $('replay').disabled=events.length===0;
+  $('run').disabled=started&&!sourceDone&&!stopped;
+  $('run').textContent=started?'▶ Run again':'▶ Run agent';
+  $('stop').hidden=!started||sourceDone||stopped;
+  $('goal').disabled=started&&!sourceDone&&!stopped;
+  $('token').disabled=started&&!sourceDone&&!stopped;
+  $('playText').textContent=playing?'Pause':'Play';$('playIcon').textContent=playing?'Ⅱ':'▶';
+  $('eventCount').textContent=events.length?`${cursor+1} / ${events.length}${!sourceDone?' +':''} events`:'No events yet';
+  $('playbackNote').textContent=!started?'Step also starts a run':runMode==='live'?(liveStreaming?'Server may run while paused':'Live response recorded'):replayLimit!==null?'Replaying recorded events':'Local tools wait for playback';
+  $('status').textContent=statusText();
+  $('scrubber').max=String(events.length);$('scrubber').value=String(cursor+1);$('scrubber').disabled=!events.length;
+  $('scrubberValue').textContent=cursor<0?'Before first event':`${cursor+1} of ${events.length}`;
+  const current=events[cursor];
+  for(const button of $('shortcuts').querySelectorAll('[data-algorithm]')){
+    const algorithm=button.dataset.algorithm;
+    button.disabled=!events.some(e=>algorithm==='edit'?e.kind==='edit':e.kind==='algorithm'&&e.data.algorithm===algorithm);
+    button.classList.toggle('active',algorithm==='edit'?current?.kind==='edit':current?.kind==='algorithm'&&current.data.algorithm===algorithm);
+  }
+}
+
+// Event history is append-only. Rewinding projects its prefix; no tool is rerun.
+function projectVisiblePrefix(){
+  working={...original};visibleReads=[];visibleRevision=0;latestCheck=null;
+  let frame=null,result=null,blocked=null,lastEdit=null,lastFailure=null;
+  for(let i=0;i<=cursor;i++){
+    const event=events[i],data=event.data||{};
+    if(event.kind==='algorithm')frame=event;
+    if(event.kind==='plan'){blocked=null;lastFailure=null;}
+    if(['read','edit','check'].includes(event.kind))lastFailure=null;
+    if(event.kind==='read'&&typeof data.content==='string'){
+      const prior=visibleReads.findIndex(r=>r.file===data.file);
+      const read={file:data.file,content:data.content,event:i};
+      if(prior<0)visibleReads.push(read);else visibleReads[prior]=read;
+    }
+    if(event.kind==='edit'&&Object.hasOwn(original,data.file)&&typeof data.after==='string'){
+      working[data.file]=data.after;visibleRevision=data.revision;lastEdit=data;
+    }
+    if(event.kind==='check')latestCheck=data;
+    if(event.kind==='blocked')blocked=event;
+    if(event.kind==='rejected'||event.kind==='error')lastFailure=event;
+    if(event.kind==='done')result=data;
+  }
+  visibleChanges=Object.keys(original).filter(file=>working[file]!==original[file]).map(file=>({file,content:working[file]}));
+  return {frame,result,blocked,lastEdit,lastFailure};
+}
+function render(){
+  const current=events[cursor]||null;
+  const projected=projectVisiblePrefix();
+  $('eventKind').textContent=current?.kind==='algorithm'?current.data.snapshot.type:current?.kind||'START';
+  $('action').textContent=current?.title||'One event at a time.';
+  $('detail').textContent=current?.detail||'Run or Step to see the real operations behind a file repair. Every graph state comes from an executed algorithm.';
+  $('action').closest('.current-event').classList.toggle('error',['error','rejected','blocked'].includes(current?.kind));
+  renderAlgorithm(projected.frame,current);
+  const nextPreview=preview(working);
+  if(nextPreview!==afterDocument){$('after').srcdoc=nextPreview;afterDocument=nextPreview;}
+  const checked=latestCheck?.passed&&latestCheck.revision===visibleRevision;
+  $('afterState').textContent=checked?'Links checked':visibleChanges.length?'Edited · unchecked':'Unchanged';
+  $('afterState').className='mini-badge'+(checked?' passed':visibleChanges.length?' changed':'');
+  renderSource();renderChanges(checked);renderResult(projected,checked);renderTimeline();controls();
+}
+function populateSelect(id,items,selected,placeholder){
+  const select=$(id);
+  const desired=items.map(name=>'<option value="'+esc(name)+'">'+esc(name)+'</option>').join('')||'<option>'+esc(placeholder)+'</option>';
+  if(select.innerHTML!==desired)select.innerHTML=desired;
+  select.disabled=!items.length;
+  if(items.length)select.value=selected;
+}
+function renderSource(){
+  const current=events[cursor];
+  if(current?.kind==='read')selectedRead=current.data.file;
+  if(!visibleReads.some(r=>r.file===selectedRead))selectedRead=visibleReads.at(-1)?.file||'';
+  populateSelect('readFile',visibleReads.map(r=>r.file),selectedRead,'No file opened yet');
+  const read=visibleReads.find(r=>r.file===selectedRead);
+  $('readCode').textContent=read?.content||'The agent has not opened a file yet.';
+  $('readCaption').textContent=read?`Actual read result · ${read.file} · event ${read.event+1}`:'Source appears only after an actual read event.';
+}
+function characterDiff(before,after){
+  let start=0,endBefore=before.length,endAfter=after.length;
+  while(start<endBefore&&start<endAfter&&before[start]===after[start])start++;
+  while(endBefore>start&&endAfter>start&&before[endBefore-1]===after[endAfter-1]){endBefore--;endAfter--;}
+  return [esc(before.slice(0,start))+'<mark>'+esc(before.slice(start,endBefore))+'</mark>'+esc(before.slice(endBefore)),esc(after.slice(0,start))+'<mark>'+esc(after.slice(start,endAfter))+'</mark>'+esc(after.slice(endAfter))];
+}
+function sourceDiff(before,after){
+  const oldLines=before.split('\n'),newLines=after.split('\n');
+  let start=0,oldEnd=oldLines.length,newEnd=newLines.length;
+  while(start<oldEnd&&start<newEnd&&oldLines[start]===newLines[start])start++;
+  while(oldEnd>start&&newEnd>start&&oldLines[oldEnd-1]===newLines[newEnd-1]){oldEnd--;newEnd--;}
+  const single=oldEnd-start===1&&newEnd-start===1?characterDiff(oldLines[start],newLines[start]):null;
+  const side=(lines,end,type,which)=>lines.map((line,index)=>{
+    const changed=index>=start&&index<end;
+    const content=changed?(single&&index===start?single[which]:'<mark>'+esc(line)+'</mark>'):esc(line);
+    return `<div class="code-line${changed?' '+type:''}"><span class="line-number">${index+1}</span><code>${content||' '}</code></div>`;
+  }).join('');
+  return {html:'<div class="diff-grid"><div class="diff-side"><h4>− ORIGINAL</h4>'+side(oldLines,oldEnd,'removed',0)+'</div><div class="diff-side"><h4>+ VISIBLE WORKING COPY</h4>'+side(newLines,newEnd,'added',1)+'</div></div>',removed:oldEnd-start,added:newEnd-start};
+}
+function renderChanges(checked,keepSelection=false){
+  if(!keepSelection&&events[cursor]?.kind==='edit')selectedDiff=events[cursor].data.file;
+  if(!visibleChanges.some(c=>c.file===selectedDiff))selectedDiff=visibleChanges.at(-1)?.file||'';
+  populateSelect('changedFile',visibleChanges.map(c=>c.file),selectedDiff,'No edits yet');
+  if(selectedDiff){
+    const diff=sourceDiff(original[selectedDiff],working[selectedDiff]);
+    $('diff').innerHTML=diff.html;
+    $('diffCaption').textContent=`${selectedDiff} · ${diff.removed} removed / ${diff.added} added line${diff.added===1?'':'s'} · exact source difference`;
+  }else{
+    $('diff').innerHTML='<div class="diff-empty">No source has changed at this event.</div>';
+    $('diffCaption').textContent='Removed and added text appear when the edit becomes visible.';
+  }
+  $('downloads').replaceChildren();
+  for(const change of visibleChanges){
+    const button=document.createElement('button');button.type='button';button.textContent='↓ Download '+change.file;
+    button.addEventListener('click',()=>download(change.file,change.content));$('downloads').append(button);
+  }
+  if(visibleChanges.length){const note=document.createElement('small');note.textContent=checked?'Local links checked':'Visible copy · not verified';$('downloads').append(note);}
+}
+function download(file,content){
+  const url=URL.createObjectURL(new Blob([content],{type:'application/octet-stream'}));
+  const anchor=document.createElement('a');anchor.href=url;anchor.download=file;document.body.append(anchor);anchor.click();anchor.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),2000);
+}
+function renderResult({result,blocked,lastFailure},checked){
+  let title='No file changes yet.',detail='The original upload stays untouched. Any download is a separate working copy.',style='',icon='○';
+  if(visibleChanges.length){title='Working copy updated. Checks are pending.';detail='Inspect the exact removed and added source above. Downloads match this selected event.';style='pending';icon='↗';}
+  if(checked){title='Local stylesheet links resolve.';detail='The actual HTML references uploaded CSS files. This check does not verify every visual or prompt requirement.';style='success';icon='✓';}
+  if(blocked){title='Circular plan blocked. Files are unchanged.';detail=blocked.detail;style='blocked';icon='⊘';}
+  if(result&&!result.verified&&!blocked){title=visibleChanges.length?'Run ended with an unchecked change.':'No verified edit was produced.';detail=runMode==='local'?'Review the decision and tool trace. The local rule needs one missing link and one available CSS file.':'The live agent did not complete an edit with passing local-link checks. Review its recorded tool results.';style='pending';icon='!';}
+  if(lastFailure&&!result){title=lastFailure.title||'Action failed';detail=lastFailure.detail||lastFailure.data?.error||'Inspect the recorded error before continuing.';style='blocked';icon='!';}
+  $('result').className='result-banner'+(style?' '+style:'');$('resultIcon').textContent=icon;$('resultTitle').textContent=title;$('resultDetail').textContent=detail;
+}
+
+function renderTimeline(){
+  const timeline=$('timeline'),scroll=timeline.scrollLeft;let previousGroup='';const stages=[];
+  for(let i=0;i<events.length;i++){
+    const e=events[i];
+    if(e.kind==='algorithm'){
+      if(e.data.groupId!==previousGroup){stages.push({index:i,end:i,label:e.data.algorithm,sub:e.data.tool,kind:'algorithm',group:e.data.groupId});previousGroup=e.data.groupId;}
+      else stages[stages.length-1].end=i;
+    }else if(['read','edit','check','blocked','done','error'].includes(e.kind)){stages.push({index:i,end:i,label:e.kind==='done'?'Result':e.kind,sub:e.data?.file||'',kind:e.kind});previousGroup='';}
+  }
+  timeline.innerHTML=stages.map(stage=>`<button type="button" data-frame="${stage.index}" data-kind="${esc(stage.kind)}" class="${cursor>=stage.index&&cursor<=stage.end?'active':cursor>stage.end?'consumed':''}" aria-label="Jump to ${esc(stage.label+' '+stage.sub)} at event ${stage.index+1}">${esc(stage.label)}${stage.sub?' <span>· '+esc(stage.sub)+'</span>':''}</button>`).join('');
+  timeline.scrollLeft=scroll;
+  $('timelineHint').textContent=events.length?'Click a recorded stage. Scrub to inspect any event.':'Recorded stages appear as the agent runs.';
+  const logs=[];for(let i=0;i<=cursor;i++)if(!['algorithm','bst'].includes(events[i].kind))logs.push({event:events[i],index:i});
+  $('journalCount').textContent=String(logs.length);
+  $('actions').innerHTML=logs.map(({event,index})=>`<li><span class="log-index">${String(index+1).padStart(2,'0')}</span><button type="button" data-frame="${index}" class="${index===cursor?'current':''}">${esc(event.title||event.kind)}</button></li>`).join('');
+}
+function ingest(event,run){
+  if(run!==generation||!event||typeof event.kind!=='string')return;
+  events.push(event);
+  // A live stream can append while paused. It never changes the visible cursor.
+  controls();renderTimeline();
+}
+function localBatch(){
+  if(!local||sourceDone)return;
+  try{if(local.step())sourceDone=true;}
+  catch(error){events.push({kind:'error',title:'Local agent failed',detail:error.message,data:{}});sourceDone=true;local=null;}
+}
+function advance(allowNew=true){
+  if(replayLimit!==null&&cursor>=replayLimit)return false;
+  if(cursor===events.length-1&&!sourceDone&&runMode==='local'&&allowNew)localBatch();
+  if(cursor<events.length-1){cursor++;render();return true;}
+  controls();return false;
+}
+function pausePlayback(){playing=false;clearTimeout(timer);timer=null;controls();}
+function schedule(){
+  clearTimeout(timer);
+  if(!playing)return;
+  const run=generation;
+  timer=setTimeout(()=>{
+    if(run!==generation||!playing)return;
+    const advanced=advance(replayLimit===null);
+    if((replayLimit!==null&&cursor>=replayLimit)||(sourceDone&&cursor>=events.length-1)){pausePlayback();return;}
+    if(!advanced&&!liveStreaming&&runMode==='live'){pausePlayback();return;}
+    schedule();
+  },Number($('speed').value));
+}
+function validateStart(){
+  if($('mode').value!=='live')return true;
+  const token=$('token').value.trim(),goal=$('goal').value.trim();
+  if(!liveConfigured||!token||token.startsWith('sk-')||!goal){
+    statusOverride=!liveConfigured?'Live mode needs a server OpenAI key and presenter passphrase. Local rules work now.':'Enter a task and the separate presenter passphrase. Do not put an API key in this page.';
+    controls();return false;
+  }
+  return true;
+}
+function begin(auto){
+  if(!validateStart())return false;
+  const mode=$('mode').value,goal=$('goal').value.trim(),token=$('token').value.trim(),scenario=$('scenario').value;
+  resetRecording();started=true;runMode=mode;const run=generation;
+  if(mode==='local')local=createLocalProjectAgent(original,event=>ingest(event,run),{scenario:scenario==='cycle'?'cycle':'repair'});
+  else{liveStreaming=true;controller=new AbortController();void streamLive(run,token,goal,controller.signal);}
+  playing=auto;render();
+  if(auto){advance();schedule();}return true;
+}
+async function streamLive(run,token,goal,signal){
+  try{
+    const response=await fetch('/api/run',{method:'POST',headers:{'Content-Type':'application/json','x-demo-token':token},body:JSON.stringify({projectFiles:original,prompt:goal}),signal});
+    if(run!==generation)return;
+    if(!response.ok)throw Error((await response.json().catch(()=>({}))).error||'HTTP '+response.status);
+    if(!response.body)throw Error('The server did not return an event stream.');
+    const reader=response.body.getReader(),decoder=new TextDecoder();let buffer='';
+    while(run===generation){
+      const {done,value}=await reader.read();if(run!==generation)return;
+      buffer+=decoder.decode(value||new Uint8Array(),{stream:!done});
+      const lines=buffer.split('\n');buffer=lines.pop();
+      if(done&&buffer.trim()){lines.push(buffer);buffer='';}
+      for(const line of lines)if(line.trim())ingest(JSON.parse(line),run);
+      if(done)break;
+    }
+    if(run===generation&&!events.some(e=>e.kind==='done'))throw Error('The stream ended without a completion result.');
+  }catch(error){
+    if(run===generation&&error.name!=='AbortError')ingest({kind:'error',title:'Live run failed',detail:error.message,data:{}},run);
+  }finally{
+    if(run===generation){sourceDone=true;liveStreaming=false;controller=null;controls();if(playing)schedule();}
+  }
+}
+function jump(index){pausePlayback();replayLimit=null;cursor=Math.max(-1,Math.min(index,events.length-1));render();}
+function step(){
+  pausePlayback();replayLimit=null;statusOverride='';
+  if(!started&&!begin(false))return;
+  advance();
+}
+function togglePlay(){
+  if(playing){pausePlayback();return;}
+  if(!started){begin(true);return;}
+  replayLimit=null;statusOverride='';playing=true;advance();schedule();controls();
+}
+
+$('controls').addEventListener('submit',event=>{event.preventDefault();begin(true);});
+$('play').addEventListener('click',togglePlay);
+$('step').addEventListener('click',step);
+$('back').addEventListener('click',()=>jump(cursor-1));
+$('replay').addEventListener('click',()=>{if(!events.length)return;pausePlayback();cursor=-1;replayLimit=events.length-1;playing=true;render();advance(false);schedule();});
+$('speed').addEventListener('change',()=>{if(playing)schedule();});
+$('scrubber').addEventListener('input',()=>jump(Number($('scrubber').value)-1));
+$('timeline').addEventListener('click',event=>{const button=event.target.closest('button[data-frame]');if(button)jump(Number(button.dataset.frame));});
+$('actions').addEventListener('click',event=>{const button=event.target.closest('button[data-frame]');if(button)jump(Number(button.dataset.frame));});
+$('shortcuts').addEventListener('click',event=>{
+  const button=event.target.closest('button[data-algorithm]');if(!button||button.disabled)return;
+  const algorithm=button.dataset.algorithm,index=events.findIndex(e=>algorithm==='edit'?e.kind==='edit':e.kind==='algorithm'&&e.data.algorithm===algorithm);
+  if(index>=0)jump(index);
+});
+$('stop').addEventListener('click',()=>{cancelSource();sourceDone=true;stopped=true;statusOverride='';controls();});
+$('sample').addEventListener('click',loadPreset);
+$('scenario').addEventListener('change',loadPreset);
+$('mode').addEventListener('change',()=>{
+  if($('mode').value==='live'&&$('scenario').value==='cycle'){
+    $('scenario').value='repair';$('scenarioNote').textContent='The circular-plan preset uses local rules. This live task will request a normal repair.';
+  }
+  resetRecording();syncMode();render();
+  if($('mode').value==='live'){
+    statusOverride=liveConfigured?'Live mode sends files the agent reads to OpenAI. The presenter passphrase unlocks the server key.':'Live mode is not configured. The server needs its OpenAI key and presenter passphrase; Local rules work without them.';controls();
+  }
+});
+$('upload').addEventListener('change',async()=>{
+  const files=[...$('upload').files];if(!files.length)return;
+  cancelSource();sourceDone=true;stopped=true;const request=generation;
+  statusOverride='Reading the selected files…';controls();
+  try{
+    if(files.reduce((bytes,file)=>bytes+file.size,0)>10000)throw Error('Choose an HTML/CSS project 10 KB or smaller.');
+    if(new Set(files.map(file=>file.name)).size!==files.length)throw Error('Filenames must be unique.');
+    const pairs=await Promise.all(files.map(async file=>[file.name,await file.text()]));
+    if(request!==generation)return;
+    const uploaded=cleanProject(Object.fromEntries(pairs));
+    loadProject(uploaded,'custom');
+  }catch(error){if(request===generation){statusOverride='Upload rejected: '+error.message+' Previous project retained.';controls();}}
+});
+$('readFile').addEventListener('change',()=>{selectedRead=$('readFile').value;const read=visibleReads.find(r=>r.file===selectedRead);$('readCode').textContent=read?.content||'';$('readCaption').textContent=read?`Actual read result · ${read.file} · event ${read.event+1}`:'';});
+$('changedFile').addEventListener('change',()=>{selectedDiff=$('changedFile').value;renderChanges(latestCheck?.passed&&latestCheck.revision===visibleRevision,true);});
+$('benchmark').addEventListener('click',()=>{
+  $('benchmark').disabled=true;$('benchmark').textContent='Measuring…';
+  setTimeout(()=>{
+    try{
+      const rows=measureBFS();
+      $('benchmarkOutput').innerHTML='<table class="benchmark-table"><thead><tr><th>V</th><th>E</th><th>Edge checks</th><th>Visited</th><th>µs / run</th></tr></thead><tbody>'+rows.map(row=>`<tr><td>${row.vertices}</td><td>${row.edges}</td><td>${row.edgeChecks}</td><td>${row.visited}</td><td>${row.microseconds.toFixed(2)}</td></tr>`).join('')+'</tbody></table><p class="fine-print">'+rows[0].repetitions+' timed repetitions per size. Each chain visits V vertices and checks E edges.</p>';
+    }catch(error){$('benchmarkOutput').textContent='Measurement failed: '+error.message;}
+    $('benchmark').disabled=false;$('benchmark').textContent='Measure again';
+  },20);
+});
+document.addEventListener('keydown',event=>{
+  if(event.defaultPrevented||event.altKey||event.ctrlKey||event.metaKey||event.target.closest('input,textarea,select,button,a,summary,[contenteditable="true"]'))return;
+  if(event.code==='Space'){event.preventDefault();if(!$('play').disabled)togglePlay();}
+  if(event.key==='ArrowRight'){event.preventDefault();if(!$('step').disabled)step();}
+  if(event.key==='ArrowLeft'){event.preventDefault();if(!$('back').disabled)jump(cursor-1);}
+});
+
+$('goal').value=PROJECT_GOAL;syncMode();loadProject(SAMPLE,'repair');
+if(offline)$('mode').querySelector('[value="live"]').disabled=true;
+else fetch('/api/config',{cache:'no-store'}).then(response=>response.ok?response.json():{}).then(data=>{liveConfigured=Boolean(data.liveAvailable);}).catch(()=>{});
+
+return {  };
+})();
+</script></body></html>

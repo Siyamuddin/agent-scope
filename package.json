@@ -1,0 +1,16 @@
+{
+  "name": "agentscope-algorithms",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A transparent agent harness and classical algorithms laboratory for Algorithms and Lab.",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env.local server.mjs",
+    "dev": "node --env-file-if-exists=.env.local server.mjs",
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "benchmark": "node scripts/bench.mjs",
+    "standalone": "node scripts/standalone.mjs"
+  }
+}

@@ -1,0 +1,35 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createClassroomRun,shippingCharge} from '../public/runtime.mjs';
+const charge=(s,n)=>shippingCharge(JSON.parse(s.files.find(f=>f.path==='src/shipping.json').content),n);
+test('the stage changes real state only as each tool executes',()=>{
+  const {session,step}=createClassroomRun();
+  assert.equal(charge(session,50),4.99);
+  assert.equal(step().tool,'inspect_workspace');
+  assert.equal(step().tool,'plan_tasks');
+  assert.equal(step().tool,'read_file');
+  assert.equal(charge(session,50),4.99);
+  assert.equal(step().tool,'patch_rule');
+  assert.equal(charge(session,50),0);
+  assert.equal(charge(session,49.99),4.99);
+  assert.equal(session.tests.length,0);
+  assert.equal(step().result.tests.filter(t=>t.passed).length,5);
+  assert.equal(step().result.verified,true);
+  assert.ok(session.events.some(e=>e.algorithm==='BFS'));
+  assert.ok(session.events.some(e=>e.algorithm==='BST'));
+});
+test('circular dependency blocks editing and a failed check drives a repair',()=>{
+  const circular=createClassroomRun({circular:true});
+  circular.step();assert.equal(circular.step().result.ok,false);
+  assert.equal(circular.step().result.verified,false);
+  assert.equal(circular.session.revision,0);
+  assert.equal(charge(circular.session,50),4.99);
+  const retry=createClassroomRun({repair:true});
+  for(let i=0;i<4;i++)retry.step();
+  const failed=retry.step().result;
+  assert.deepEqual(failed.tests.filter(t=>!t.passed).map(t=>t.subtotal),[50]);
+  assert.equal(retry.step().tool,'patch_rule');
+  assert.equal(retry.step().result.passed,true);
+  assert.equal(retry.step().result.verified,true);
+  assert.equal(retry.session.revision,2);
+});

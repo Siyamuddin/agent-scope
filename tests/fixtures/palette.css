@@ -1,0 +1,5 @@
+body { margin: 0; background: #eaf4ff; color: #17324d; font: 17px system-ui; }
+.portfolio { max-width: 560px; padding: 34px 24px; margin: 0 auto; }
+.label { font-size: 11px; letter-spacing: .13em; color: #22699a; font-weight: 700; }
+h1 { font-size: 38px; line-height: 1.05; }
+button { border: 0; border-radius: 8px; padding: 12px 18px; background: #175785; color: white; font: inherit; }

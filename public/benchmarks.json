@@ -1,0 +1,150 @@
+{
+  "generatedAt": "2026-12-06T11:14:19.032Z",
+  "environment": {
+    "runtime": "v24.22.3",
+    "platform": "linux",
+    "architecture": "x64"
+  },
+  "method": {
+    "warmups": 8,
+    "repetitions": 30,
+    "statistic": "arithmetic mean in milliseconds",
+    "graph": "Deterministic directed acyclic graph: edges u → u+1, u+7, u+31 when the target exists. Graph construction excluded.",
+    "trace": false,
+    "timingExcludes": [
+      "LLM/API calls",
+      "network",
+      "graph construction",
+      "visualization",
+      "playback delays"
+    ],
+    "checks": "Actual instrumented edge inspections. Different algorithms perform different numbers of passes; counters are not equal-cost CPU instructions.",
+    "bst": "Search greatest key after balanced midpoint insertion or ascending insertion. Tree construction excluded. 100 lookups per timed batch, 30 batches, 8 warm-up batches. Recorded mean is per lookup.",
+    "caveat": "Timings vary with runtime warm-up, garbage collection and machine load. These samples illustrate the implementation; they do not prove asymptotic bounds."
+  },
+  "graphRows": [
+    {
+      "vertices": 100,
+      "edges": 261,
+      "bfs": {
+        "meanMs": 0.295675,
+        "checks": 261
+      },
+      "dfs": {
+        "meanMs": 0.065557,
+        "checks": 261
+      },
+      "topologicalSort": {
+        "meanMs": 0.065889,
+        "checks": 522
+      },
+      "scc": {
+        "meanMs": 0.160256,
+        "checks": 783
+      }
+    },
+    {
+      "vertices": 500,
+      "edges": 1461,
+      "bfs": {
+        "meanMs": 0.165818,
+        "checks": 1461
+      },
+      "dfs": {
+        "meanMs": 0.142355,
+        "checks": 1461
+      },
+      "topologicalSort": {
+        "meanMs": 0.079988,
+        "checks": 2922
+      },
+      "scc": {
+        "meanMs": 0.294741,
+        "checks": 4383
+      }
+    },
+    {
+      "vertices": 1000,
+      "edges": 2961,
+      "bfs": {
+        "meanMs": 0.101276,
+        "checks": 2961
+      },
+      "dfs": {
+        "meanMs": 0.12064,
+        "checks": 2961
+      },
+      "topologicalSort": {
+        "meanMs": 0.676465,
+        "checks": 5922
+      },
+      "scc": {
+        "meanMs": 0.369784,
+        "checks": 8883
+      }
+    },
+    {
+      "vertices": 5000,
+      "edges": 14961,
+      "bfs": {
+        "meanMs": 2.105134,
+        "checks": 14961
+      },
+      "dfs": {
+        "meanMs": 0.654431,
+        "checks": 14961
+      },
+      "topologicalSort": {
+        "meanMs": 0.656168,
+        "checks": 29922
+      },
+      "scc": {
+        "meanMs": 5.70964,
+        "checks": 44883
+      }
+    }
+  ],
+  "bstRows": [
+    {
+      "nodes": 100,
+      "balanced": {
+        "meanMs": 0.000941,
+        "comparisons": 7,
+        "height": 6
+      },
+      "ascending": {
+        "meanMs": 0.003015,
+        "comparisons": 100,
+        "height": 99
+      }
+    },
+    {
+      "nodes": 1000,
+      "balanced": {
+        "meanMs": 0.000175,
+        "comparisons": 10,
+        "height": 9
+      },
+      "ascending": {
+        "meanMs": 0.028206,
+        "comparisons": 1000,
+        "height": 999
+      }
+    },
+    {
+      "nodes": 5000,
+      "balanced": {
+        "meanMs": 0.000265,
+        "comparisons": 13,
+        "height": 12
+      },
+      "ascending": {
+        "meanMs": 0.097347,
+        "comparisons": 5000,
+        "height": 4999
+      }
+    }
+  ],
+  "validation": "Full traversal, topological-edge ordering, singleton DAG SCCs, and BST returned values verified outside timing.",
+  "consumed": 4309140
+}
